@@ -8166,7 +8166,7 @@ render();
 
   const itemByUid = uid => (state.toolInventory || []).find(item => item.uid === uid) || null;
   const relicByUid = uid => (state.relicItems || []).find(item => item.uid === uid) || null;
-  const relicSlotFor = item => item?.type === 'gloves' ? 'gloves' : item?.type === 'accessory' ? 'accessory' : 'head';
+  const relicSlotFor = item => item?.type === 'gloves' ? 'gloves' : (item?.type === 'accessory' || item?.type === 'flute') ? 'accessory' : 'head';
   const isRelicEquipped = item => Boolean(item && !item.raw && state.equippedRelics?.[relicSlotFor(item)] === item.uid);
   const relicIcon = function relicIcon(item) {
   const id = `relic-art-${++relicIcon.serial}`;
@@ -8359,9 +8359,9 @@ render();
 
     state.equippedRelics = Object.assign({ head: null, gloves: null, accessory: null }, state.equippedRelics || {});
     [
-      { slot: 'head', label: '모자', types: ['crown', 'hat', 'flute'] },
+      { slot: 'head', label: '모자', types: ['crown', 'hat'] },
       { slot: 'gloves', label: '장갑', types: ['gloves'] },
-      { slot: 'accessory', label: '악세사리', types: ['accessory'] }
+      { slot: 'accessory', label: '악세사리', types: ['accessory', 'flute'] }
     ].forEach(def => {
       const item = (state.relicItems || []).find(candidate =>
         candidate.uid === state.equippedRelics[def.slot] && !candidate.raw && def.types.includes(candidate.type)
@@ -8543,7 +8543,7 @@ render();
       const actions = relic.raw
         ? `<button type="button" id="v38-appraise-relic-button" ${(state.money || 0) < 1000 ? 'disabled' : ''}>감정 · 1,000G</button>`
         : `<button type="button" id="v38-equip-relic-button">${equipped ? '장착 해제' : '장착'}</button>`;
-      detailRoot.innerHTML = `<div class="v38-detail-icon v38-relic-detail-icon">${relicIcon(relic)}</div><div class="v38-detail-info"><div class="v38-detail-name">${safeText(name)} ${equipped ? ' · 장착 중' : ''}</div><div class="v38-detail-stats">${safeText(relicDescription(relic))}<br>${relic.raw ? '감정하면 종류와 능력치가 결정됩니다.' : (relic.type === 'gloves' ? '장갑 슬롯' : relic.type === 'accessory' ? '액세서리 슬롯' : '모자·피리 슬롯')}</div></div><div class="v38-detail-actions">${actions}<button type="button" class="delete" id="v38-delete-relic-button">삭제</button></div>`;
+      detailRoot.innerHTML = `<div class="v38-detail-icon v38-relic-detail-icon">${relicIcon(relic)}</div><div class="v38-detail-info"><div class="v38-detail-name">${safeText(name)} ${equipped ? ' · 장착 중' : ''}</div><div class="v38-detail-stats">${safeText(relicDescription(relic))}<br>${relic.raw ? '감정하면 종류와 능력치가 결정됩니다.' : (relic.type === 'gloves' ? '장갑 슬롯' : (relic.type === 'accessory' || relic.type === 'flute') ? '악세사리 슬롯' : '모자 슬롯')}</div></div><div class="v38-detail-actions">${actions}<button type="button" class="delete" id="v38-delete-relic-button">삭제</button></div>`;
       detailRoot.querySelector('#v38-appraise-relic-button')?.addEventListener('click', () => appraiseRelic(relic));
       detailRoot.querySelector('#v38-equip-relic-button')?.addEventListener('click', () => equipRelic(relic));
       detailRoot.querySelector('#v38-delete-relic-button')?.addEventListener('click', () => {
@@ -9101,6 +9101,14 @@ render();
     state.toolInventory = Array.isArray(state.toolInventory) ? state.toolInventory : [];
     state.relicItems = Array.isArray(state.relicItems) ? state.relicItems : [];
     state.equippedRelics = Object.assign({ head: null, gloves: null, accessory: null }, state.equippedRelics || {});
+    const legacyHeadFlute = (state.relicItems || []).find(item =>
+      item.uid === state.equippedRelics.head && item.type === 'flute' && !item.raw
+    );
+    if (legacyHeadFlute) {
+      if (!state.equippedRelics.accessory) state.equippedRelics.accessory = legacyHeadFlute.uid;
+      state.equippedRelics.head = null;
+      window.v38RefreshInventory?.();
+    }
 
     equipRoot.className = 'relic-equipment v38-equip-list relic-room-equipped';
     equipRoot.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
@@ -9157,9 +9165,9 @@ render();
     });
 
     const relicSlots = [
-      { slot: 'head', label: '모자', types: ['crown', 'hat', 'flute'] },
+      { slot: 'head', label: '모자', types: ['crown', 'hat'] },
       { slot: 'gloves', label: '장갑', types: ['gloves'] },
-      { slot: 'accessory', label: '장신구', types: ['accessory'] }
+      { slot: 'accessory', label: '악세사리', types: ['accessory', 'flute'] }
     ];
     relicSlots.forEach(def => {
       const item = state.relicItems.find(value => value.uid === state.equippedRelics[def.slot] && !value.raw && def.types.includes(value.type)) || null;
@@ -9411,21 +9419,21 @@ body.is-night .room-frame{filter:brightness(.75)}
     // 기본 피해 배율은 기본 1배에 보너스를 더해 합산한다.
     const damageBonus=(has('amethystBrooch')?1:0)+(Number(accessory?.damageBonus)||0);
     let mult=1+damageBonus;
-    if(h?.type==='flute'&&h.name==='메아리 피리')mult*=1.5;
+    if(accessory?.type==='flute'&&accessory.name==='메아리 피리')mult*=1.5;
 
     // 치명타 확률과 피해는 능력치 통계와 동일한 합산 규칙을 사용한다.
     const critChance=Math.min(100,Math.max(0,
       (g?.gloveKind==='crit'?Number(g.critChance)||0:0)+
       (has('emeraldEarring')?50:0)+
-      (h?.name==='진혼의 피리'?25:0)+
-      (h?.name==='만월의 피리'?10:0)+
+      (accessory?.name==='진혼의 피리'?25:0)+
+      (accessory?.name==='만월의 피리'?10:0)+
       (Number(accessory?.critChance)||0)
     ));
     const critDamage=Math.max(100,
       100+
       (g?.gloveKind==='crit'?Math.max(0,(Number(g.critDamage)||100)-100):0)+
       (has('rubyNecklace')?100:0)+
-      (h?.name==='진혼의 피리'?150:0)+
+      (accessory?.name==='진혼의 피리'?150:0)+
       (Number(accessory?.critDamage)||0)
     );
 
@@ -9435,12 +9443,12 @@ body.is-night .room-frame{filter:brightness(.75)}
     return {...r,dmg:Math.round(dmg*10)/10,mult:(Number(r.mult)||1)*mult,critical};
   };
   // 자원 전체 배율은 기존 보상 산출 결과에 추가로 곱해준다. 기존 특성/각인/유물 보상은 보존.
-  const oldGrant=grantHarvestRewards;grantHarvestRewards=function(isTree,item,tool){const keys=Object.keys(SELL_PRICE_MAP);const before={};keys.forEach(k=>before[k]=Number(state[k]||0));oldGrant.apply(this,arguments);let global=has('sapphireRing')?2:1;const head=equippedHead();if(head&&head.name==='조화의 피리')global*=1.5;if(head&&head.name==='만월의 피리'&&window.v70Night)global*=2; if(global===1)return;keys.forEach(k=>{const delta=(state[k]||0)-before[k];if(delta>0){const extra=Math.floor(delta*(global-1));if(extra){state[k]+=extra;state.resourceSeen[k]=true;state.directObtained[k]=true;if(state.toolEngravings&&tool&&state.toolEngravings[tool.id]?.id==='autoSell')state.money+=extra*(SELL_PRICE_MAP[k]||0);}}});};
+  const oldGrant=grantHarvestRewards;grantHarvestRewards=function(isTree,item,tool){const keys=Object.keys(SELL_PRICE_MAP);const before={};keys.forEach(k=>before[k]=Number(state[k]||0));oldGrant.apply(this,arguments);let global=has('sapphireRing')?2:1;const accessory=equippedAccessory();if(accessory&&accessory.name==='조화의 피리')global*=1.5;if(accessory&&accessory.name==='만월의 피리'&&window.v70Night)global*=2; if(global===1)return;keys.forEach(k=>{const delta=(state[k]||0)-before[k];if(delta>0){const extra=Math.floor(delta*(global-1));if(extra){state[k]+=extra;state.resourceSeen[k]=true;state.directObtained[k]=true;if(state.toolEngravings&&tool&&state.toolEngravings[tool.id]?.id==='autoSell')state.money+=extra*(SELL_PRICE_MAP[k]||0);}}});};
 
   // 피리: 1초마다 0.01% 확률로 요정 출현. 클릭 시 무작위 피리 획득.
   const fairy=document.createElement('button');fairy.id='fairy-encounter';fairy.type='button';fairy.hidden=true;fairy.textContent='🧚';fairy.title='요정을 클릭해 피리를 획득';document.body.appendChild(fairy);
   const flutes=['공명의 피리','만월의 피리','조화의 피리','진혼의 피리','메아리 피리'];
-  fairy.addEventListener('click',()=>{const name=flutes[Math.floor(Math.random()*flutes.length)];const uid=`flute-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;state.relicItems.push({uid,type:'flute',raw:false,name,quality:null});fairy.hidden=true;showMessage(`${name} 획득! 유물소에서 머리 장신구로 장착할 수 있습니다.`);render();if(currentArea==='relic')window.renderRelicInventory?.();});
+  fairy.addEventListener('click',()=>{const name=flutes[Math.floor(Math.random()*flutes.length)];const uid=`flute-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;state.relicItems.push({uid,type:'flute',raw:false,name,quality:null});fairy.hidden=true;showMessage(`${name} 획득! 유물소의 악세사리 슬롯에 장착할 수 있습니다.`);render();if(currentArea==='relic')window.renderRelicInventory?.();});
   setInterval(()=>{if(!fairy.hidden)return;if(Math.random()<0.0001){fairy.hidden=false;fairy.style.left=(20+Math.random()*60)+'%';fairy.style.top=(22+Math.random()*48)+'%';}},1000);
 
   // 시간대: 5분마다 낮/밤 전환. 현재 시간대는 배율 및 건물 창 조명에 사용.
@@ -9449,14 +9457,14 @@ body.is-night .room-frame{filter:brightness(.75)}
   setNight(false); // v71에서 남은 시간 기반 세계 시간 타이머로 통합
 
   // 인벤토리 통계 패널: 장착 중인 도구·장신구·패시브를 합산해 실시간 표시.
-  function statsMarkup(){const g=equippedGlove(),h=equippedHead();let crit=(g&&g.gloveKind==='crit'?g.critChance:0)+(has('emeraldEarring')?50:0)+(h&&h.name==='진혼의 피리'?25:0)+(h&&h.name==='만월의 피리'?10:0);let cd=(g&&g.gloveKind==='crit'?g.critDamage:100)+(has('rubyNecklace')?100:0)+(h&&h.name==='진혼의 피리'?150:0);let dmg=has('amethystBrooch')?2:1;let res=has('sapphireRing')?2:1;let wood=h&&h.type==='crown'?h.multiplier||1:1;let ore=h&&h.type==='hat'?h.multiplier||1:1;let mineSpeed=g&&g.gloveKind==='mining'?1+(g.speedBonus||0)/100:1;let woodSpeed=g&&g.gloveKind==='wood'?1+(g.speedBonus||0)/100:1;let atk=has('topazBracelet')?2:1;let night=window.v70Night&&h&&h.name==='만월의 피리'?2:1;return `<strong>📊 능력치 통계</strong><br>치명타 확률: ${crit.toFixed(2)}%<br>치명타 피해: ${cd.toFixed(1)}%<br>도구 피해 배율: ×${dmg.toFixed(2)}<br>공격 속도 배율: ×${atk.toFixed(2)}<br>나무 획득 배율: ×${(wood*res*night*(h&&h.name==='조화의 피리'?1.5:1)).toFixed(2)}<br>광물 획득 배율: ×${(ore*res*night*(h&&h.name==='조화의 피리'?1.5:1)).toFixed(2)}<br>채광 속도 배율: ×${mineSpeed.toFixed(2)}<br>벌목 속도 배율: ×${woodSpeed.toFixed(2)}<br>공격 범위: ${h&&h.name==='공명의 피리'?'×1.5 · 범위 공격':'기본'}<br>잔상 공격: ${h&&h.name==='메아리 피리'?'추가 50% 피해':'없음'}<br>밤 시간대: ${window.v70Night?'활성':'비활성'}<br>패시브 연금 아티팩트: ${state.alchemyArtifacts.length}/5개`}
+  function statsMarkup(){const g=equippedGlove(),h=equippedHead(),a=equippedAccessory();let crit=(g&&g.gloveKind==='crit'?g.critChance:0)+(has('emeraldEarring')?50:0)+(a&&a.name==='진혼의 피리'?25:0)+(a&&a.name==='만월의 피리'?10:0);let cd=(g&&g.gloveKind==='crit'?g.critDamage:100)+(has('rubyNecklace')?100:0)+(a&&a.name==='진혼의 피리'?150:0);let dmg=has('amethystBrooch')?2:1;let res=has('sapphireRing')?2:1;let wood=h&&h.type==='crown'?h.multiplier||1:1;let ore=h&&h.type==='hat'?h.multiplier||1:1;let mineSpeed=g&&g.gloveKind==='mining'?1+(g.speedBonus||0)/100:1;let woodSpeed=g&&g.gloveKind==='wood'?1+(g.speedBonus||0)/100:1;let atk=has('topazBracelet')?2:1;let night=window.v70Night&&a&&a.name==='만월의 피리'?2:1;return `<strong>📊 능력치 통계</strong><br>치명타 확률: ${crit.toFixed(2)}%<br>치명타 피해: ${cd.toFixed(1)}%<br>도구 피해 배율: ×${dmg.toFixed(2)}<br>공격 속도 배율: ×${atk.toFixed(2)}<br>나무 획득 배율: ×${(wood*res*night*(a&&a.name==='조화의 피리'?1.5:1)).toFixed(2)}<br>광물 획득 배율: ×${(ore*res*night*(a&&a.name==='조화의 피리'?1.5:1)).toFixed(2)}<br>채광 속도 배율: ×${mineSpeed.toFixed(2)}<br>벌목 속도 배율: ×${woodSpeed.toFixed(2)}<br>공격 범위: ${a&&a.name==='공명의 피리'?'×1.5 · 범위 공격':'기본'}<br>잔상 공격: ${a&&a.name==='메아리 피리'?'추가 50% 피해':'없음'}<br>밤 시간대: ${window.v70Night?'활성':'비활성'}<br>패시브 연금 아티팩트: ${state.alchemyArtifacts.length}/5개`}
   function updateStats(){const anchor=document.getElementById('v38-selected-detail');if(!anchor)return;let box=document.getElementById('v70-statistics');if(!box){box=document.createElement('div');box.id='v70-statistics';anchor.parentNode.insertBefore(box,anchor.nextSibling);}box.innerHTML=statsMarkup();}
   const oldOpen=window.openGlobalToolInventory;if(typeof oldOpen==='function')window.openGlobalToolInventory=function(...a){const r=oldOpen.apply(this,a);updateStats();return r;};
   document.getElementById('global-tool-inventory-btn')?.addEventListener('click',()=>setTimeout(updateStats,0));
   const statTimer=setInterval(()=>{if(!document.getElementById('global-tool-inventory-shade')?.hidden)updateStats();},700);
   let gloveHoldTimer=null;let gloveHoldArea=false;document.addEventListener('pointerdown',e=>{gloveHoldArea=!!e.target.closest('#forest,#mine,#deepmine,#gem-cave-field');if(!gloveHoldArea)return;gloveHoldTimer=setInterval(()=>{if(Math.random()<0.001){const uid=`glove-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;state.relicItems.push({uid,type:'gloves',raw:true,name:'미감정 장갑'});showMessage('미감정 장갑을 획득했습니다! 유물소에서 감정할 수 있습니다.');if(currentArea==='relic')window.renderRelicInventory?.();}},1000);},true);['pointerup','pointercancel','blur'].forEach(ev=>window.addEventListener(ev,()=>{if(gloveHoldTimer)clearInterval(gloveHoldTimer);gloveHoldTimer=null;gloveHoldArea=false;},true));
 
-  // 유물소의 머리 슬롯은 화관·광산모·피리를 허용하고 장갑 슬롯은 장갑만 허용.
+  // 유물소의 모자 슬롯은 화관·광산모, 악세사리 슬롯은 피리와 악세사리를 허용한다.
   const oldRelicRender=window.renderRelicInventory;
   if(typeof oldRelicRender==='function'){
     const wrapRelic=oldRelicRender;
@@ -9497,6 +9505,10 @@ body.is-night .building-btn:not(.locked) .engraving-window{
     const uid = state.equippedRelics?.gloves;
     return (state.relicItems || []).find(x => x.uid === uid && !x.raw) || null;
   };
+  const equippedAccessory = () => {
+    const uid = state.equippedRelics?.accessory;
+    return (state.relicItems || []).find(x => x.uid === uid && !x.raw) || null;
+  };
   const hasAlchemy = id => (state.alchemyArtifacts || []).includes(id);
   const resourceKeys = Object.keys(SELL_PRICE_MAP || {});
 
@@ -9510,25 +9522,33 @@ body.is-night .building-btn:not(.locked) .engraving-window{
 
       const originalArtifacts = state.alchemyArtifacts;
       const originalHead = state.equippedRelics?.head;
+      const originalAccessory = state.equippedRelics?.accessory;
       const originalMultiplier = window.getRelicDropMultiplier;
 
       try {
         // 기존 v70 보상 래퍼 안의 별도 곱셈 보너스를 잠시 끄고 기본 보상만 계산한다.
         state.alchemyArtifacts = (originalArtifacts || []).filter(id => id !== 'sapphireRing');
-        if (state.equippedRelics) state.equippedRelics.head = null;
+        if (state.equippedRelics) {
+          state.equippedRelics.head = null;
+          state.equippedRelics.accessory = null;
+        }
         window.getRelicDropMultiplier = () => 1;
         previousGrant.apply(this, arguments);
       } finally {
         state.alchemyArtifacts = originalArtifacts;
-        if (state.equippedRelics) state.equippedRelics.head = originalHead;
+        if (state.equippedRelics) {
+          state.equippedRelics.head = originalHead;
+          state.equippedRelics.accessory = originalAccessory;
+        }
         window.getRelicDropMultiplier = originalMultiplier;
       }
 
       const head = equippedHead();
+      const accessory = equippedAccessory();
       const allResourceBonus =
         (hasAlchemy('sapphireRing') ? 1 : 0) +
-        (head?.name === '조화의 피리' ? 0.5 : 0) +
-        (head?.name === '만월의 피리' && window.v70Night ? 1 : 0);
+        (accessory?.name === '조화의 피리' ? 0.5 : 0) +
+        (accessory?.name === '만월의 피리' && window.v70Night ? 1 : 0);
 
       let categoryBonus = 0;
       if (isTree && head?.type === 'crown') categoryBonus = Math.max(0, (Number(head.multiplier) || 1) - 1);
@@ -9589,16 +9609,17 @@ body.is-night .building-btn:not(.locked) .engraving-window{
     if (!anchor) return;
     const glove = equippedGlove();
     const head = equippedHead();
+    const accessory = equippedAccessory();
     const critChance = Math.min(100,
       (glove?.gloveKind === 'crit' ? Number(glove.critChance) || 0 : 0) +
       (hasAlchemy('emeraldEarring') ? 50 : 0) +
-      (head?.name === '진혼의 피리' ? 25 : 0) +
-      (head?.name === '만월의 피리' ? 10 : 0)
+      (accessory?.name === '진혼의 피리' ? 25 : 0) +
+      (accessory?.name === '만월의 피리' ? 10 : 0)
     );
     const critDamage = 100 +
       (glove?.gloveKind === 'crit' ? Math.max(0, (Number(glove.critDamage) || 100) - 100) : 0) +
       (hasAlchemy('rubyNecklace') ? 100 : 0) +
-      (head?.name === '진혼의 피리' ? 150 : 0);
+      (accessory?.name === '진혼의 피리' ? 150 : 0);
     const damageBonus = hasAlchemy('amethystBrooch') ? 1 : 0;
     const attackSpeedBonus = (hasAlchemy('topazBracelet') ? 1 : 0);
     const woodGloveSpeed = glove?.gloveKind === 'wood' ? (Number(glove.speedBonus) || 0) / 100 : 0;
@@ -9606,8 +9627,8 @@ body.is-night .building-btn:not(.locked) .engraving-window{
 
     const allResourceBonus =
       (hasAlchemy('sapphireRing') ? 1 : 0) +
-      (head?.name === '조화의 피리' ? 0.5 : 0) +
-      (head?.name === '만월의 피리' && window.v70Night ? 1 : 0);
+      (accessory?.name === '조화의 피리' ? 0.5 : 0) +
+      (accessory?.name === '만월의 피리' && window.v70Night ? 1 : 0);
     const woodBonus = (head?.type === 'crown' ? Math.max(0, (Number(head.multiplier) || 1) - 1) : 0);
     const oreBonus = (head?.type === 'hat' ? Math.max(0, (Number(head.multiplier) || 1) - 1) : 0);
 
@@ -9627,8 +9648,8 @@ body.is-night .building-btn:not(.locked) .engraving-window{
       광물 획득 배율: ×${(1 + allResourceBonus + oreBonus).toFixed(2)}<br>
       채광 속도: ×${(1 + miningGloveSpeed).toFixed(2)}<br>
       벌목 속도: ×${(1 + woodGloveSpeed).toFixed(2)}<br>
-      공격 범위: ${head?.name === '공명의 피리' ? '×1.5 · 범위 공격' : '기본'}<br>
-      메아리 효과: ${head?.name === '메아리 피리' ? '추가 50% 피해' : '없음'}<br>
+      공격 범위: ${accessory?.name === '공명의 피리' ? '×1.5 · 범위 공격' : '기본'}<br>
+      메아리 효과: ${accessory?.name === '메아리 피리' ? '추가 50% 피해' : '없음'}<br>
       시간대: ${window.v70Night ? '밤' : '낮'}<br>
       연금 패시브: ${(state.alchemyArtifacts || []).length}/5개
     `;
@@ -9792,7 +9813,7 @@ body.is-night.inside-building.theme-relic{background-color:transparent!important
   function refreshStats(){
     if(!statsContent)return;
     const head=equipped('head'), gloves=equipped('gloves'), accessory=equipped('accessory');
-    const flute=head?.type==='flute'?head:null;
+    const flute=accessory?.type==='flute'?accessory:null;
     const allResBonus=(hasAlchemy('sapphireRing')?1:0)+(flute?.name==='조화의 피리'?.5:0)+(flute?.name==='만월의 피리'&&window.v70Night?1:0)+(Number(accessory?.resourceBonus)||0);
     const woodBonus=(head?.type==='crown'?Math.max(0,(Number(head.multiplier)||1)-1):0)+(Number(accessory?.woodBonus)||0);
     const oreBonus=(head?.type==='hat'?Math.max(0,(Number(head.multiplier)||1)-1):0)+(Number(accessory?.oreBonus)||0);
@@ -9828,12 +9849,12 @@ body.is-night.inside-building.theme-relic{background-color:transparent!important
         ${statRow('채광 속도 보너스',`+${miningSpeed.toFixed(1)}%`)}
       </section>
       <section class="stats-orb-group"><h3>✨ 적용 중인 효과</h3>
-        ${statRow('모자·피리',head?.name||'없음')}
+        ${statRow('모자',head?.name||'없음')}
         ${statRow('장갑',gloves?.name||'없음')}
-        ${statRow('액세서리',accessory?.name||'없음')}
+        ${statRow('악세사리',accessory?.name||'없음')}
         ${statRow('연금 패시브',`${(state.alchemyArtifacts||[]).length}/5개`)}
         ${statRow('시간대',window.v70Night?'밤':'낮')}
-        <div class="stats-orb-note">모든 표시값은 기본값에 장착 유물과 연금 패시브의 보너스를 더한 통계야. 액세서리 슬롯은 액세서리형 유물이 추가되면 이곳에서 장착할 수 있어.</div>
+        <div class="stats-orb-note">모든 표시값은 기본값에 장착 유물과 연금 패시브의 보너스를 더한 통계야. 악세사리 슬롯에는 피리와 악세사리형 유물을 장착할 수 있어.</div>
       </section>`;
   }
   function openStats(){refreshStats();statsShade.hidden=false;statsButton?.setAttribute('aria-expanded','true');statsClose?.focus();}

@@ -4554,9 +4554,13 @@ function updateSmelteryBarOnly() {
   if (!fillEl || !textEl) return;
 
   if (sm.activeOre) {
-    const targetDuration = Math.min(sm.duration, SMELT_TIMES[state.upgrades.smeltSpeed]);
+    const currentDuration = getCurrentSmeltDuration();
+    const savedDuration = Number(sm.duration);
+    const targetDuration = currentDuration <= 0
+      ? 0
+      : Math.min(Number.isFinite(savedDuration) && savedDuration > 0 ? savedDuration : currentDuration, currentDuration);
     const pct = targetDuration <= 0 ? 100 : Math.min(100, (sm.elapsed / targetDuration) * 100);
-    const remainSec = Math.max(0, (targetDuration - sm.elapsed) / 1000).toFixed(1);
+    const remainSec = (targetDuration <= 0 ? 0 : Math.max(0, (targetDuration - sm.elapsed) / 1000)).toFixed(1);
     fillEl.style.width = `${pct.toFixed(1)}%`;
     textEl.textContent = `${RES_NAMES[sm.activeOre]} 제련 중 · 남은 시간 ${remainSec}초`;
   } else if (sm.queue.length > 0 && sm.fuel < 1) {
@@ -5382,7 +5386,7 @@ function processAutomation(dt) {
   }
 
   // 완성품 회수는 전력 가동 여부와 분리한다. 가동이 끝난 뒤 남은 결과도 자동으로 회수한다.
-  if (factory.autoSmelterOwned) {
+  if (factory.autoSmelterOwned && factory.autoSmelterEnabled) {
     const sm = state.smeltery;
     if (sm.outIron > 0) {
       state.iron += sm.outIron;

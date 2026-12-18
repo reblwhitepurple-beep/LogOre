@@ -9299,14 +9299,7 @@ render();
     return 1;
   };
 
-  // 장갑 치명타: 기존 도구 피해 계산에 품질 기반 치명타 확률/배율을 추가.
-  const originalGetEffectiveDamage = getEffectiveDamage;
-  getEffectiveDamage = function(...args) {
-    const result = originalGetEffectiveDamage.apply(this,args);
-    const gloves = getEquippedRelic('gloves');
-    if (!gloves || Math.random()*100 >= gloves.critChance) return result;
-    return {...result,dmg:Math.round(result.dmg * (gloves.critDamage/100) * 10)/10,critical:true};
-  };
+  // 치명타와 장비 추가 피해는 v70의 단일 계산 함수에서 한 번만 적용한다.
 
   // 장갑 드롭: 네 구역 내부에서 발생한 포인터 클릭 1회마다 0.1%.
   document.addEventListener('pointerdown', event => {
@@ -9382,8 +9375,40 @@ body.is-night .room-frame{filter:brightness(.75)}
   const oldRelicMult=window.getRelicDropMultiplier||(()=>1);
   window.getRelicDropMultiplier=function(type){let m=oldRelicMult(type);const g=equippedGlove();if(g&&((type==='ore'&&g.gloveKind==='mining')||(type==='wood'&&g.gloveKind==='wood')))m*=1+(g.speedBonus||0)/100;return m;};
   const oldInterval=getEffectiveInterval;getEffectiveInterval=function(tool){let n=oldInterval(tool);if(has('topazBracelet'))n*=.5;const g=equippedGlove();if(g&&g.gloveKind==='mining'&&tool&&tool.kind==='pickaxe')n/=1+(g.speedBonus||0)/100;if(g&&g.gloveKind==='wood'&&tool&&tool.kind==='axe')n/=1+(g.speedBonus||0)/100;return Math.max(25,n);};
-  const oldDamage=getEffectiveDamage;getEffectiveDamage=function(...args){let r=oldDamage.apply(this,args);const g=equippedGlove();let base=r.dmg;if(r.critical&&g&&g.gloveKind==='crit')base=base/(g.critDamage/100);let mult=has('amethystBrooch')?2:1;const activeHead=equippedHead();if(activeHead&&activeHead.name==='메아리 피리')mult*=1.5;let critChance=(g&&g.gloveKind==='crit'?g.critChance:0)+(has('emeraldEarring')?50:0);let critDamage=(g&&g.gloveKind==='crit'?g.critDamage:100)+(has('rubyNecklace')?100:0);if(state.equippedRelics?.head){const h=equippedHead();if(h&&h.name==='진혼의 피리'){critChance+=25;critDamage=150+(has('rubyNecklace')?100:0);}if(h&&h.name==='만월의 피리')critChance+=10;}
-    let critical=false;let dmg=base*mult;if(critChance>0&&Math.random()*100<Math.min(100,critChance)){dmg*=critDamage/100;critical=true;}return {...r,dmg:Math.round(dmg*10)/10,mult:r.mult*mult,critical};};
+  const equippedAccessory=()=>{const uid=state.equippedRelics?.accessory;return (state.relicItems||[]).find(x=>x.uid===uid&&!x.raw)||null;};
+  const oldDamage=getEffectiveDamage;
+  getEffectiveDamage=function(...args){
+    const r=oldDamage.apply(this,args)||{};
+    const g=equippedGlove();
+    const h=equippedHead();
+    const accessory=equippedAccessory();
+
+    // 기본 피해 배율은 기본 1배에 보너스를 더해 합산한다.
+    const damageBonus=(has('amethystBrooch')?1:0)+(Number(accessory?.damageBonus)||0);
+    let mult=1+damageBonus;
+    if(h?.type==='flute'&&h.name==='메아리 피리')mult*=1.5;
+
+    // 치명타 확률과 피해는 능력치 통계와 동일한 합산 규칙을 사용한다.
+    const critChance=Math.min(100,Math.max(0,
+      (g?.gloveKind==='crit'?Number(g.critChance)||0:0)+
+      (has('emeraldEarring')?50:0)+
+      (h?.name==='진혼의 피리'?25:0)+
+      (h?.name==='만월의 피리'?10:0)+
+      (Number(accessory?.critChance)||0)
+    ));
+    const critDamage=Math.max(100,
+      100+
+      (g?.gloveKind==='crit'?Math.max(0,(Number(g.critDamage)||100)-100):0)+
+      (has('rubyNecklace')?100:0)+
+      (h?.name==='진혼의 피리'?150:0)+
+      (Number(accessory?.critDamage)||0)
+    );
+
+    const critical=critChance>0&&Math.random()*100<critChance;
+    let dmg=(Number(r.dmg)||0)*mult;
+    if(critical)dmg*=critDamage/100;
+    return {...r,dmg:Math.round(dmg*10)/10,mult:(Number(r.mult)||1)*mult,critical};
+  };
   // 자원 전체 배율은 기존 보상 산출 결과에 추가로 곱해준다. 기존 특성/각인/유물 보상은 보존.
   const oldGrant=grantHarvestRewards;grantHarvestRewards=function(isTree,item,tool){const keys=Object.keys(SELL_PRICE_MAP);const before={};keys.forEach(k=>before[k]=Number(state[k]||0));oldGrant.apply(this,arguments);let global=has('sapphireRing')?2:1;const head=equippedHead();if(head&&head.name==='조화의 피리')global*=1.5;if(head&&head.name==='만월의 피리'&&window.v70Night)global*=2; if(global===1)return;keys.forEach(k=>{const delta=(state[k]||0)-before[k];if(delta>0){const extra=Math.floor(delta*(global-1));if(extra){state[k]+=extra;state.resourceSeen[k]=true;state.directObtained[k]=true;if(state.toolEngravings&&tool&&state.toolEngravings[tool.id]?.id==='autoSell')state.money+=extra*(SELL_PRICE_MAP[k]||0);}}});};
 

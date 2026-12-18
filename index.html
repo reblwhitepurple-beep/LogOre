@@ -11120,7 +11120,8 @@ function cleanState(){
   (state.factory?.machines||[]).forEach(m=>{m.lastHitAt=0;delete m.autoRefueledAt;});
   (state.factory?.generators||[]).forEach(g=>delete g.autoRefueledAt);
 
-  // 저장 데이터 로드/게스트 전환 후에는 보유한 자원탐색기 단계에 맞춰 실제 광물 생성 타이머도 다시 맞춘다.
+  // 저장 데이터 로드/게스트 전환 후 보유한 스프링쿨러·탐색기 단계에 맞춰 생성 타이머를 모두 다시 맞춘다.
+  if(typeof restartTreeSpawner==='function') restartTreeSpawner();
   if(typeof restartRockSpawner==='function') restartRockSpawner();
   if(typeof restartDeepRockSpawner==='function') restartDeepRockSpawner();
 }

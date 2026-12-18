@@ -11057,6 +11057,10 @@ function cleanState(){
   if(state.friend){state.friend.active=false;state.friend.area=null;state.friend.el=null;state.friend.lastHit=0;}
   (state.factory?.machines||[]).forEach(m=>{m.lastHitAt=0;delete m.autoRefueledAt;});
   (state.factory?.generators||[]).forEach(g=>delete g.autoRefueledAt);
+
+  // 저장 데이터 로드/게스트 전환 후에는 보유한 자원탐색기 단계에 맞춰 실제 광물 생성 타이머도 다시 맞춘다.
+  if(typeof restartRockSpawner==='function') restartRockSpawner();
+  if(typeof restartDeepRockSpawner==='function') restartDeepRockSpawner();
 }
 function snapshot(){
   const c=JSON.parse(JSON.stringify(state,(k,v)=>{

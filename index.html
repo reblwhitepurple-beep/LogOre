@@ -6521,27 +6521,31 @@ window.addEventListener('pointermove', e => {
   }
 });
 
-// 벌목장 & 광산 영역 포인터 다운 (클릭 즉시 단일 타격 + 홀드 시작)
+// 숲/광산 포인터 입력 공통 처리. 나무는 노드 자체에서도 직접 호출해 대상 판정 누락을 방지한다.
+function beginPlotPointerAction(e, plotId, directTreeNode = null) {
+  if (e.isPrimary === false) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  if (e.target.closest('.exit-btn, .special-plot-btn, .deep-cave-entrance, .world-tree-path')) return;
+
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+  toolCursorEl.style.left = e.clientX + 'px';
+  toolCursorEl.style.top = e.clientY + 'px';
+  updateCustomCursorState();
+
+  isPointerDown = true;
+  currentTarget = null;
+  if (plotId === 'forest' && directTreeNode && directTreeNode._itemData) {
+    currentTarget = { item: directTreeNode._itemData, isTree: true };
+  } else {
+    currentTarget = resolveSingleTarget(e.clientX, e.clientY);
+  }
+  if (currentTarget) tryHitCurrentTarget(true);
+}
+
 ['forest', 'mine', 'deepmine'].forEach(plotId => {
   el(plotId).addEventListener('contextmenu', e => e.preventDefault());
-  el(plotId).addEventListener('pointerdown', e => {
-    if (e.isPrimary === false) return;
-    if (e.button !== undefined && e.button !== 0) return;
-    if (e.target.closest('.exit-btn, .special-plot-btn, .deep-cave-entrance, .world-tree-path')) return;
-
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
-    toolCursorEl.style.left = e.clientX + 'px';
-    toolCursorEl.style.top = e.clientY + 'px';
-    updateCustomCursorState();
-
-    isPointerDown = true;
-    currentTarget = null;
-    currentTarget = resolveSingleTarget(e.clientX, e.clientY);
-    if (currentTarget) {
-      tryHitCurrentTarget(true);
-    }
-  });
+  el(plotId).addEventListener('pointerdown', e => beginPlotPointerAction(e, plotId));
 });
 
 // 수정동굴도 일반 광산처럼 누르는 동안 장착한 곡괭이/드릴로 반복 타격합니다.
@@ -6616,6 +6620,11 @@ function spawnTreeTick() {
     growing:true,mature:false
   };
   node._itemData=item;node._isTree=true;
+  // 각 나무가 직접 입력을 받는다. 겹친 장식/부모 레이어 때문에 숲의 위임 입력이 누락돼도 벌목 가능.
+  node.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    beginPlotPointerAction(e, 'forest', node);
+  });
   state.trees.push(item);el('forest').appendChild(node);
   const delay=getTreeGrowthMs();
   if(delay<=0) matureTree(item);

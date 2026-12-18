@@ -9554,7 +9554,7 @@ body.is-night.inside-building.theme-relic{background-color:transparent!important
   };
   // 현재 지역에도 즉시 올바른 조명을 적용한다.
   document.body.classList.toggle('is-night',!!window.v70Night);
-  renderRelicEquip();
+  window.v38RefreshInventory?.();
 })();
 </script>
 <script id="v73-indoor-daynight-isolation">

@@ -5929,14 +5929,23 @@ function resolveSingleTarget(clientX, clientY) {
   return best ? { item: best, isTree } : null;
 }
 
-// 채굴 자체는 어떤 곡괭이로든 가능하지만, 도구 단계/강화 진행도에 따라 광물 아이템 보상만 제한한다.
+// 광물 기본 채광 조건은 곡괭이 등급으로 판정하고, 희귀 금속 보상은 현재 장착한 드릴의 개별 강화 단계로 제한한다.
 function canReceiveOreDrop(oreType, tool) {
   if (!tool) return false;
   const def = ORE_DEFS[oreType];
   if (!def || tool.tier < def.reqTier) return false;
-  const upgrades = state.toolUpgrades?.drill || { mithril: 0, adamantium: 0, celestium: 0 };
-  if (oreType === 'adamantium') return Number(upgrades.mithril || 0) >= 1;
-  if (oreType === 'celestium') return Number(upgrades.adamantium || 0) >= 1;
+
+  if (oreType === 'adamantium' || oreType === 'celestium') {
+    // 아다만티움·셀레스티움은 드릴로만 보상 획득 가능.
+    if (tool.id !== 'drill') return false;
+    const drillInstance = tool.instanceUid
+      ? (state.toolInventory || []).find(instance => instance.uid === tool.instanceUid && instance.id === 'drill')
+      : null;
+    // 신규 개별 도구 인벤토리를 우선 사용하고, 구버전 세이브에만 공용 강화값을 fallback으로 사용.
+    const upgrades = drillInstance?.upgrades || state.toolUpgrades?.drill || { mithril: 0, adamantium: 0, celestium: 0 };
+    if (oreType === 'adamantium') return Number(upgrades.mithril || 0) >= 1;
+    return Number(upgrades.adamantium || 0) >= 1;
+  }
   return true;
 }
 

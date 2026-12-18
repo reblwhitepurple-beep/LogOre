@@ -6191,6 +6191,7 @@ function updateFriendClone(now) {
 
   const dmg = Math.max(0.5, Math.round(getToolBaseStats(tool).power * 0.5 * 10) / 10);
   target.hp -= dmg;
+  target.lastDamagedAt = now;
   updateNodeHpBar(target);
   target.node.classList.remove('hit');
   void target.node.offsetWidth;
@@ -6264,6 +6265,7 @@ function tryHitCurrentTarget(isInitialClick = false) {
     }
     const currentHp = Number(item.hp);
     item.hp = Math.max(0, (Number.isFinite(currentHp) ? currentHp : (Number(item.maxHp) || 1)) - dmg);
+    item.lastDamagedAt = now;
     if (eng && eng.id === 'shatter' && item.hp > 0 && item.hp / item.maxHp <= 0.30) instantKill = true;
     if (instantKill) item.hp = 0;
     updateNodeHpBar(item);
@@ -6454,6 +6456,7 @@ function tryHitCurrentTarget(isInitialClick = false) {
 
     const currentHp = Number(item.hp);
     item.hp = Math.max(0, (Number.isFinite(currentHp) ? currentHp : (Number(item.maxHp) || 1)) - dmg);
+    item.lastDamagedAt = now;
 
     // 각인 [격파]: 남은 체력이 30% 이하로 떨어지면 즉시 파괴
     if (eng && eng.id === 'shatter' && item.hp > 0 && (item.hp / item.maxHp) <= 0.30) {
@@ -8890,22 +8893,24 @@ render();
 
 <script id="v68-mineral-refresh">
 (() => {
-  // 광물은 생성된 지 30초가 지나면 해당 구역의 기존 생성 확률로 다시 추첨합니다.
-  // HP가 줄어든 광물과 현재 도구로 타격 중인 광물은 교체하지 않습니다.
+  // 광물은 생성 30초 후, 마지막 피해가 들어온 지 10초 이상 지났을 때 새 광물로 교체합니다.
   const MINERAL_REFRESH_AGE = 30000;
+  const MINERAL_IDLE_AFTER_HIT = 10000;
 
   function stampMineral(item) {
-    if (item && !Number.isFinite(item.spawnedAt)) item.spawnedAt = performance.now();
+    if (!item) return;
+    const now = performance.now();
+    if (!Number.isFinite(item.spawnedAt)) item.spawnedAt = now;
+    // 기능 적용 전 이미 피해를 받은 광물에는 10초의 유예 시간을 줍니다.
+    if (Number(item.hp) < Number(item.maxHp) && !Number.isFinite(item.lastDamagedAt)) {
+      item.lastDamagedAt = now;
+    }
   }
 
-  function isBeingMined(item, isGemCave = false) {
+  function isBeingMined(item, isGemCave = false, now = performance.now()) {
     if (!item) return false;
-    // 한 번이라도 채굴을 시작해 HP가 줄어든 광물은 진행 상황을 보존합니다.
-    if (Number(item.hp) < Number(item.maxHp)) return true;
-    if (!isPointerDown || !currentTarget || currentTarget.item !== item) return false;
-    const tool = getMiningTool();
-    if (!tool) return false;
-    return !isGemCave || tool.tier >= 5;
+    const lastDamagedAt = Number(item.lastDamagedAt);
+    return Number.isFinite(lastDamagedAt) && now - lastDamagedAt < MINERAL_IDLE_AFTER_HIT;
   }
 
   function renderMineOreAgain(item, oreType, isDeep = false, now = performance.now()) {
@@ -8934,6 +8939,7 @@ render();
     item.hp = def.hp;
     item.hpFill = node.querySelector('.hp-bar-fill');
     item.spawnedAt = now;
+    delete item.lastDamagedAt;
     node._itemData = item;
   }
 
@@ -8952,6 +8958,7 @@ render();
     item.hp = oreDef.hp;
     item.hpFill = node.querySelector('.hp-bar-fill');
     item.spawnedAt = now;
+    delete item.lastDamagedAt;
     node._itemData = item;
   }
 
@@ -8961,7 +8968,7 @@ render();
       if (!item || !item.node || !item.node.isConnected) continue;
       stampMineral(item);
       if (now - item.spawnedAt < MINERAL_REFRESH_AGE) continue;
-      if (isBeingMined(item, kind === 'gem')) continue;
+      if (isBeingMined(item, kind === 'gem', now)) continue;
 
       if (kind === 'mine') {
         // 현재 광산 업그레이드 단계의 광물 생성 확률표를 그대로 사용합니다.

@@ -8065,7 +8065,7 @@ render();
   <section class="global-tool-inventory-dialog" role="dialog" aria-modal="true" aria-labelledby="global-tool-inventory-title">
     <header class="global-tool-inventory-head">
       <div><h2 id="global-tool-inventory-title">🎒 장비 가방</h2><p id="global-tool-inventory-help">도구와 유물을 보관하고, 선택한 장비를 장착하거나 관리할 수 있어요.</p></div>
-      <button type="button" id="global-tool-inventory-close" class="global-tool-inventory-close" aria-label="도구 인벤토리 닫기">×</button>
+      <button type="button" id="global-tool-inventory-close" class="global-tool-inventory-close" aria-label="장비 인벤토리 닫기">×</button>
     </header>
     <div class="global-tool-inventory-body">
       <div class="v38-inventory-layout">
@@ -8076,15 +8076,15 @@ render();
         </aside>
         <section class="v38-pane">
           <div class="v38-bag-head">
-            <h3 class="v38-pane-title"><span>🧰 도구 가방</span><span id="v38-bag-count">0개</span></h3>
-            <div class="v38-filters" role="group" aria-label="도구 종류 필터">
+            <h3 class="v38-pane-title"><span>🧰 장비 가방</span><span id="v38-bag-count">0개</span></h3>
+            <div class="v38-filters" role="group" aria-label="장비 종류 필터">
               <button class="v38-filter active" data-filter="all" type="button">전체</button>
               <button class="v38-filter" data-filter="axe" type="button">벌목</button>
               <button class="v38-filter" data-filter="pickaxe" type="button">채굴</button><button class="v38-filter" data-filter="relic" type="button">유물</button>
             </div>
           </div>
           <div id="global-tool-inventory-grid" class="v38-slot-grid" aria-label="장비 슬롯"></div>
-          <div id="v38-selected-detail" class="v38-detail"><div class="v38-empty-detail">가방에서 도구를 선택하세요.</div></div>
+          <div id="v38-selected-detail" class="v38-detail"><div class="v38-empty-detail">가방에서 도구 또는 유물을 선택하세요.</div></div>
           <div class="v38-bag-foot"><span>빈 슬롯은 보관 공간을 나타냅니다.</span><span>더블클릭: 빠른 장착</span></div>
         </section>
       </div>
@@ -8448,6 +8448,7 @@ render();
     selectionMode = mode;
     activeFilter = 'all';
     updateInventoryContext();
+    shade.querySelectorAll('.v38-filter').forEach(filter => filter.classList.toggle('active', filter.dataset.filter === 'all'));
     v38RenderInventory();
     shade.hidden = false;
     shade.setAttribute('aria-hidden', 'false');
@@ -8469,7 +8470,7 @@ render();
   window.v38OpenInventoryForRelics = (uid = null) => {
     selectionMode = null;
     activeFilter = 'relic';
-    if (uid) selectedUid = uid;
+    selectedUid = uid || null;
     updateInventoryContext();
     shade.querySelectorAll('.v38-filter').forEach(filter => filter.classList.toggle('active', filter.dataset.filter === 'relic'));
     v38RenderInventory();

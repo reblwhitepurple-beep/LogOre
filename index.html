@@ -7293,7 +7293,7 @@ render();
   });
 
   // Smeltery upgrade values. Index 0 is the starting state; index 5 is the final state.
-  SMELT_TIMES.splice(0, SMELT_TIMES.length, 3000, 2500, 2000, 1500, 1000, 500);
+  SMELT_TIMES.splice(0, SMELT_TIMES.length, 3000, 2500, 2000, 1500, 1000, 0);
   COAL_EFFICIENCY.splice(0, COAL_EFFICIENCY.length, 3, 5, 7, 8, 9, 10);
 
   // ---------- New independent progression state ----------
@@ -7986,8 +7986,10 @@ render();
     const speedLevel = state.smelteryUpgrades.speed;
     const coalLevel = state.smelteryUpgrades.coal;
     const speedValue = SMELT_TIMES[speedLevel] / 1000;
+    const speedDisplay = speedLevel >= 5 ? '즉시' : `${speedValue.toFixed(1)}초`;
+    const nextSpeedDisplay = speedLevel < 5 ? (speedLevel + 1 >= 5 ? '즉시' : `${(SMELT_TIMES[speedLevel + 1] / 1000).toFixed(1)}초`) : '최대 단계';
     const coalValue = COAL_EFFICIENCY[coalLevel];
-    panel.innerHTML = `<div class="v35-upgrade-heading"><b>🔧 제련소 보수·개조</b><span>화덕과 연료실을 단계별로 정비합니다.</span></div><div class="v35-upgrade-grid"><article class="v35-upgrade-card"><div class="item-title">🔥 화덕 개조 <span class="badge">${speedLevel}/5</span></div><p>현재 제련 시간: <b>${speedValue.toFixed(1)}초</b></p><p>다음 단계: ${speedLevel < 5 ? `${(SMELT_TIMES[speedLevel+1]/1000).toFixed(1)}초` : '최대 단계'}</p><div class="item-cost">${speedLevel < 5 ? `${formatMoneyCost(v35SmeltUpgradeCosts[speedLevel].money)} ${formatCost(v35SmeltUpgradeCosts[speedLevel].resources)}` : '최대 보수 완료'}</div><button type="button" class="action-btn" id="v35-smelt-speed-buy" ${speedLevel >= 5 || state.money < (v35SmeltUpgradeCosts[speedLevel]?.money || 0) || !canAffordCost(v35SmeltUpgradeCosts[speedLevel]?.resources || {}) ? 'disabled' : ''}>${speedLevel >= 5 ? '최대 단계' : '화덕 보수'}</button></article><article class="v35-upgrade-card"><div class="item-title">⛏️ 연료실 개량 <span class="badge">${coalLevel}/5</span></div><p>석탄 1개당 연료: <b>+${coalValue}</b></p><p>다음 단계: ${coalLevel < 5 ? `+${COAL_EFFICIENCY[coalLevel+1]}` : '최대 단계'}</p><div class="item-cost">${coalLevel < 5 ? `${formatMoneyCost(v35CoalUpgradeCosts[coalLevel].money)} ${formatCost(v35CoalUpgradeCosts[coalLevel].resources)}` : '최대 개량 완료'}</div><button type="button" class="action-btn" id="v35-smelt-coal-buy" ${coalLevel >= 5 || state.money < (v35CoalUpgradeCosts[coalLevel]?.money || 0) || !canAffordCost(v35CoalUpgradeCosts[coalLevel]?.resources || {}) ? 'disabled' : ''}>${coalLevel >= 5 ? '최대 단계' : '연료실 개량'}</button></article></div>`;
+    panel.innerHTML = `<div class="v35-upgrade-heading"><b>🔧 제련소 보수·개조</b><span>화덕과 연료실을 단계별로 정비합니다.</span></div><div class="v35-upgrade-grid"><article class="v35-upgrade-card"><div class="item-title">🔥 화덕 개조 <span class="badge">${speedLevel}/5</span></div><p>현재 제련 시간: <b>${speedDisplay}</b></p><p>다음 단계: ${nextSpeedDisplay}</p><div class="item-cost">${speedLevel < 5 ? `${formatMoneyCost(v35SmeltUpgradeCosts[speedLevel].money)} ${formatCost(v35SmeltUpgradeCosts[speedLevel].resources)}` : '최대 보수 완료'}</div><button type="button" class="action-btn" id="v35-smelt-speed-buy" ${speedLevel >= 5 || state.money < (v35SmeltUpgradeCosts[speedLevel]?.money || 0) || !canAffordCost(v35SmeltUpgradeCosts[speedLevel]?.resources || {}) ? 'disabled' : ''}>${speedLevel >= 5 ? '최대 단계' : '화덕 보수'}</button></article><article class="v35-upgrade-card"><div class="item-title">⛏️ 연료실 개량 <span class="badge">${coalLevel}/5</span></div><p>석탄 1개당 연료: <b>+${coalValue}</b></p><p>다음 단계: ${coalLevel < 5 ? `+${COAL_EFFICIENCY[coalLevel+1]}` : '최대 단계'}</p><div class="item-cost">${coalLevel < 5 ? `${formatMoneyCost(v35CoalUpgradeCosts[coalLevel].money)} ${formatCost(v35CoalUpgradeCosts[coalLevel].resources)}` : '최대 개량 완료'}</div><button type="button" class="action-btn" id="v35-smelt-coal-buy" ${coalLevel >= 5 || state.money < (v35CoalUpgradeCosts[coalLevel]?.money || 0) || !canAffordCost(v35CoalUpgradeCosts[coalLevel]?.resources || {}) ? 'disabled' : ''}>${coalLevel >= 5 ? '최대 단계' : '연료실 개량'}</button></article></div>`;
 
     const speedButton = el('v35-smelt-speed-buy');
     speedButton?.addEventListener('click', () => {
@@ -7999,7 +8001,12 @@ render();
       state.smelteryUpgrades.speed += 1;
       state.upgrades.smeltSpeed = state.smelteryUpgrades.speed;
       SoundFX.success('upgrade');
-      showMessage(`화덕 개조 ${state.smelteryUpgrades.speed}단계 완료! 제련 시간이 줄었습니다.`);
+      if (state.smelteryUpgrades.speed >= 5) {
+        processSmeltery(0);
+        showMessage('화덕 개조 5단계 완료! 진행 중이거나 대기 중인 광석이 연료가 있는 만큼 즉시 제련됩니다.');
+      } else {
+        showMessage(`화덕 개조 ${state.smelteryUpgrades.speed}단계 완료! 제련 시간이 줄었습니다.`);
+      }
       render();
     });
     const coalButton = el('v35-smelt-coal-buy');

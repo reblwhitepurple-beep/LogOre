@@ -4491,9 +4491,17 @@ function renderEngraving() {
 }
 
 // --- 제련소 화덕 로직 및 UI 제어 ---
+function getCurrentSmeltDuration() {
+  // 화덕 개조 단계가 제련 속도의 기준이다. 예전 저장 데이터의 보조 업그레이드 값과 달라도 실제 단계에 맞춘다.
+  const rawLevel = Number(state.smelteryUpgrades?.speed ?? state.upgrades?.smeltSpeed ?? 0);
+  const level = Math.max(0, Math.min(SMELT_TIMES.length - 1, Number.isFinite(rawLevel) ? Math.floor(rawLevel) : 0));
+  if (state.upgrades) state.upgrades.smeltSpeed = level;
+  return SMELT_TIMES[level];
+}
+
 function processSmeltery(dt) {
   const sm = state.smeltery;
-  const targetDuration = SMELT_TIMES[state.upgrades.smeltSpeed];
+  const targetDuration = getCurrentSmeltDuration();
   let stateChanged = false;
 
   while (true) {
@@ -4506,17 +4514,20 @@ function processSmeltery(dt) {
       stateChanged = true;
     }
 
-    const effectiveDuration = Math.min(sm.duration, targetDuration);
+    const savedDuration = Number(sm.duration);
+    const effectiveDuration = targetDuration <= 0 ? 0 : Math.min(Number.isFinite(savedDuration) && savedDuration > 0 ? savedDuration : targetDuration, targetDuration);
     if (effectiveDuration <= 0 || sm.elapsed + dt >= effectiveDuration) {
       const leftover = effectiveDuration <= 0 ? dt : (sm.elapsed + dt - effectiveDuration);
       if (sm.activeOre === 'ironOre') {
-        sm.outIron += 1;
+        sm.outIron = Math.max(0, Number(sm.outIron) || 0) + 1;
         state.resourceSeen.iron = true;
         state.directObtained.iron = true;
       } else if (sm.activeOre === 'goldOre') {
-        sm.outGold += 1;
+        sm.outGold = Math.max(0, Number(sm.outGold) || 0) + 1;
         state.resourceSeen.gold = true;
         state.directObtained.gold = true;
+      } else {
+        console.warn('[Log Ore] 알 수 없는 제련 광석:', sm.activeOre);
       }
       sm.activeOre = null;
       sm.elapsed = 0;
@@ -8006,8 +8017,8 @@ render();
       if (furnace) furnace.insertAdjacentElement('afterend', panel);
       else room.appendChild(panel);
     }
-    const speedLevel = state.smelteryUpgrades.speed;
-    const coalLevel = state.smelteryUpgrades.coal;
+    const speedLevel = Math.max(0, Math.min(5, Number(state.smelteryUpgrades?.speed ?? state.upgrades?.smeltSpeed ?? 0) || 0));
+    const coalLevel = Math.max(0, Math.min(5, Number(state.smelteryUpgrades?.coal ?? state.upgrades?.coalEff ?? 0) || 0));
     const speedValue = SMELT_TIMES[speedLevel] / 1000;
     const speedDisplay = speedLevel >= 5 ? '즉시' : `${speedValue.toFixed(1)}초`;
     const nextSpeedDisplay = speedLevel < 5 ? (speedLevel + 1 >= 5 ? '즉시' : `${(SMELT_TIMES[speedLevel + 1] / 1000).toFixed(1)}초`) : '최대 단계';

@@ -13,5 +13,46 @@
     "electron-builder": "^26.0.12",
     "png-to-ico": "^2.1.8",
     "sharp": "^0.34.5"
+  },
+  "build": {
+    "appId": "com.logore.desktop",
+    "productName": "Log Ore",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "assets/log-ore.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/log-ore.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Log Ore",
+      "artifactName": "Log-Ore-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Log-Ore-Portable-${version}.${ext}"
+    }
   }
 }

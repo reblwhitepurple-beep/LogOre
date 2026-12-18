@@ -9205,7 +9205,7 @@ body.is-night .building-btn:not(.locked) .engraving-window{
 /* 밤은 벌목장에만 적용. 동굴과 건물 내부는 기존 밝기를 유지한다. */
 body.is-night::before{display:none!important}
 body.is-night .room-frame{filter:none!important}
-body.is-night.theme-forest #forest-section{filter:brightness(.80) saturate(.88);transition:filter .35s ease}
+body.is-night.theme-forest #forest-section .forest-header,body.is-night.theme-forest #forest-section #forest,body.is-night.theme-forest #forest-section .generator-yard{filter:brightness(.80) saturate(.88);transition:filter .35s ease}
 body.is-night.theme-forest #forest-section .building-btn .ws-window,
 body.is-night.theme-forest #forest-section .building-btn .factory-visual-window,
 body.is-night.theme-forest #forest-section .building-btn .alloy-visual-window{filter:brightness(1.65)!important;box-shadow:0 0 9px 3px #ffe082,0 0 24px 8px #ffc94d99!important}

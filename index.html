@@ -10596,6 +10596,16 @@ function snapshot(){
 }
 const defaultSaveState=JSON.parse(JSON.stringify(snapshot().state));
 function resetState(){
+  // 로그인/게스트 전환 전에 현재 DOM 노드를 먼저 제거한다.
+  // state를 먼저 비우면 trees 배열의 참조를 잃어 화면에 고아 나무/광석이 남을 수 있다.
+  [...(state.trees||[]),...(state.rocks||[]),...(state.deepRocks||[])].forEach(item=>{
+    if(item.growthTimer)clearTimeout(item.growthTimer);
+    item.node?.remove();
+  });
+  // 이전 상태에서 배열 참조가 끊긴 노드도 구역 안에서 정리한다.
+  ['forest','mine','deepmine'].forEach(id=>{
+    el(id)?.querySelectorAll('.tree-node,.rock-node').forEach(node=>node.remove());
+  });
   Object.keys(state).forEach(k=>delete state[k]);
   Object.assign(state,JSON.parse(JSON.stringify(defaultSaveState)));
   cleanState();

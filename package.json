@@ -6,7 +6,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "make-icons": "node scripts/make-icons.mjs",
-    "dist:win": "npm run make-icons && electron-builder --win nsis portable --x64"
+    "dist:win": "npm run make-icons && electron-builder --win nsis portable --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^44.0.0",
@@ -53,6 +53,14 @@
     },
     "portable": {
       "artifactName": "Log-Ore-Portable-${version}.${ext}"
-    }
+    },
+    "protocols": [
+      {
+        "name": "Log Ore Authentication",
+        "schemes": [
+          "logore"
+        ]
+      }
+    ]
   }
 }

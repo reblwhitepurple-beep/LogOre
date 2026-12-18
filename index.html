@@ -8211,7 +8211,7 @@ render();
       (selectionMode !== 'alloy' || Boolean(TOOL_ENHANCEMENTS[item.id])) &&
       (activeFilter === 'all' || activeFilter === 'axe' && item.kind === 'axe' || activeFilter === 'pickaxe' && item.kind === 'pickaxe')
     );
-    const relicItems = selectionMode ? [] : (state.relicItems || []);
+    const relicItems = selectionMode ? [] : (state.relicItems || []).filter(item => !isRelicEquipped(item));
     const entries = activeFilter === 'relic'
       ? relicItems.map(item => ({ kind: 'relic', item }))
       : activeFilter === 'axe' || activeFilter === 'pickaxe'
@@ -8219,7 +8219,7 @@ render();
         : [...toolItems.map(item => ({ kind: 'tool', item })), ...relicItems.map(item => ({ kind: 'relic', item }))];
 
     bagCount.textContent = `${entries.length}개`;
-    countLabel.textContent = String((state.toolInventory || []).length + (state.relicItems || []).length);
+    countLabel.textContent = String((state.toolInventory || []).length + relicItems.length);
     grid.innerHTML = '';
     const slotCount = Math.max(24, Math.ceil(Math.max(1, entries.length) / 8) * 8);
     for (let i = 0; i < slotCount; i++) {
@@ -8297,7 +8297,7 @@ render();
     if (typeof SoundFX !== 'undefined') SoundFX.uiClick?.();
     render();
     if (typeof window.renderRelicInventory === 'function') window.renderRelicInventory();
-    selectedUid = item.uid;
+    selectedUid = isRelicEquipped(item) ? null : item.uid;
     v38RenderInventory();
     showMessage(state.equippedRelics[slot] ? `${item.name} 장착 완료!` : `${item.name} 장착을 해제했습니다.`);
   }
@@ -8892,12 +8892,14 @@ render();
     equipRoot.innerHTML = `
       <div class="relic-equip-slot"><strong>모자·피리 슬롯</strong><div>${head ? head.name : '비어 있음'}</div><small>${head ? fmtRelic(head) : '화관 또는 감정된 광산모 장착 가능'}</small></div>
       <div class="relic-equip-slot"><strong>장갑 슬롯</strong><div>${gloves ? gloves.name : '비어 있음'}</div><small>${gloves ? fmtRelic(gloves) : '감정된 장갑 장착 가능'}</small></div>`;
+    const equippedUids = new Set(Object.values(state.equippedRelics || {}).filter(Boolean));
+    const availableRelics = (state.relicItems || []).filter(item => !equippedUids.has(item.uid));
     inventoryRoot.innerHTML = '';
-    if (!state.relicItems.length) {
-      inventoryRoot.innerHTML = '<div class="item-card shop-empty"><div class="item-info"><div class="item-title">보유 유물이 없습니다.</div><div class="item-desc">벌목과 채광으로 유물을 획득할 수 있습니다.</div></div></div>';
+    if (!availableRelics.length) {
+      inventoryRoot.innerHTML = '<div class="item-card shop-empty"><div class="item-info"><div class="item-title">보관 중인 유물이 없습니다.</div><div class="item-desc">장착하지 않은 유물은 여기에 표시됩니다.</div></div></div>';
       return;
     }
-    state.relicItems.forEach(item => {
+    availableRelics.forEach(item => {
       const slot = item.type === 'gloves' ? 'gloves' : item.type === 'accessory' ? 'accessory' : 'head';
       const equipped = !item.raw && state.equippedRelics[slot] === item.uid;
       const card = document.createElement('div');
@@ -8917,7 +8919,7 @@ render();
           state.relicItems[index] = rollAppraisal(item);
           SoundFX.success('upgrade');
           showMessage(`${state.relicItems[index].name} 감정 완료! 품질 ${state.relicItems[index].quality}`);
-          render(); renderRelic();
+          render(); renderRelic(); window.v38RefreshInventory?.();
         });
         actions.appendChild(appraise);
       } else {
@@ -9337,9 +9339,7 @@ body.is-night .building-btn:not(.locked) .engraving-window{
 .stats-orb-row:last-child{border-bottom:0}
 .stats-orb-row strong{color:#d7f2ff;font-variant-numeric:tabular-nums;text-align:right}
 .stats-orb-note{color:#a9c0cb;font-size:10px;line-height:1.5;margin-top:8px}
-.v72-relic-equip{margin-top:12px;padding:9px;border:1px solid #b99b64;border-radius:6px;background:linear-gradient(145deg,#5c472f,#423322)}
-.v72-relic-equip-title{margin:0 0 8px;color:#ffe4a8;font-size:12px;font-weight:1000}
-.v72-relic-slot-grid{display:grid;gap:6px}.v72-relic-slot-cell{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:7px;width:100%;padding:6px;border:1px solid #725a39;border-radius:5px;background:linear-gradient(145deg,#b89660,#86643d);color:#332515;text-align:left;cursor:pointer}.v72-relic-slot-cell.is-equipped{border-color:#f1d77d;box-shadow:0 0 0 1px #f5d875,0 0 9px #f5d66a55}.v72-relic-slot-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid #4b3927;border-radius:4px;background:#3a382e;color:#fff;font-size:22px}.v72-relic-slot-info{min-width:0}.v72-relic-slot-info strong{display:block;color:#fff0c8;font-size:10px}.v72-relic-slot-info small{display:block;margin-top:2px;color:#3b2a19;font-size:10px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v38-relic-icon{font-size:30px;filter:drop-shadow(1px 2px 1px #0008)}.v38-relic-detail-icon{font-size:38px;color:#fff0c8}.v38-item-slot.relic-item-slot{background:linear-gradient(145deg,#ad986f,#776346)}.v38-item-slot.relic-item-slot .v38-slot-icon{font-size:30px}
+.v38-relic-icon{font-size:30px;filter:drop-shadow(1px 2px 1px #0008)}.v38-relic-detail-icon{font-size:38px;color:#fff0c8}.v38-item-slot.relic-item-slot{background:linear-gradient(145deg,#ad986f,#776346)}.v38-item-slot.relic-item-slot .v38-slot-icon{font-size:30px}
 /* 밤은 벌목장에만 적용. 동굴과 건물 내부는 기존 밝기를 유지한다. */
 body.is-night::before{display:none!important}
 body.is-night .room-frame{filter:none!important}
@@ -9452,49 +9452,64 @@ body.is-night.inside-building.theme-relic{background-color:transparent!important
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&statsShade&&!statsShade.hidden)closeStats();});
   setInterval(()=>{if(statsShade&&!statsShade.hidden)refreshStats();},600);
 
-  // 2) 도구 가방 왼쪽에 실제 유물 장비 슬롯을 표시한다.
+  // 2) 기존 도구 장비칸과 같은 모양으로 유물 슬롯 3개를 같은 목록에 배치한다.
   state.equippedRelics=Object.assign({head:null,gloves:null,accessory:null},state.equippedRelics||{});
   const equipmentRoot=document.getElementById('v38-equipped-slots');
-  if(equipmentRoot&&!document.getElementById('v72-relic-equip')){
-    const box=document.createElement('div');box.id='v72-relic-equip';box.className='v72-relic-equip';
-    box.innerHTML='<div class="v72-relic-equip-title">💎 유물 장비 · 3칸</div><div class="v72-relic-slot-grid"></div>';
-    equipmentRoot.insertAdjacentElement('afterend',box);
-  }
   function renderRelicEquip(){
-    const box=document.getElementById('v72-relic-equip');
-    const root=box?.querySelector('.v72-relic-slot-grid');
+    const root=document.getElementById('v38-equipped-slots');
     if(!root)return;
     const defs=[
-      {slot:'head',label:'모자 · 피리',types:['crown','hat','flute'],icon:'👑'},
+      {slot:'head',label:'모자',types:['crown','hat','flute'],icon:'👑'},
       {slot:'gloves',label:'장갑',types:['gloves'],icon:'🧤'},
-      {slot:'accessory',label:'액세서리',types:['accessory'],icon:'💍'}
+      {slot:'accessory',label:'악세사리',types:['accessory'],icon:'💍'}
     ];
-    root.innerHTML='';
     defs.forEach(def=>{
-      const uid=state.equippedRelics[def.slot]||null;
-      const item=(state.relicItems||[]).find(x=>x.uid===uid&&!x.raw&&def.types.includes(x.type))||null;
-      const button=document.createElement('button');
-      button.type='button';
-      button.className='v72-relic-slot-cell'+(item?' is-equipped':'');
-      button.innerHTML=`<span class="v72-relic-slot-icon">${item?(item.type==='hat'?'⛑️':item.type==='flute'?'🎼':item.type==='crown'?'👑':item.type==='gloves'?'🧤':'💍'):def.icon}</span><span class="v72-relic-slot-info"><strong>${def.label}</strong><small>${item?String(item.name||'유물'):'비어 있음 · 눌러서 가방 열기'}</small></span>`;
-      button.title=item?`${item.name} · 눌러서 가방에서 변경 또는 해제`:`${def.label} 슬롯 · 유물 가방 열기`;
-      button.addEventListener('click',()=>window.v38OpenInventoryForRelics?.(item?.uid||null));
-      button.addEventListener('dragover',event=>{event.preventDefault();button.style.outline='2px solid #ffe08a';});
-      button.addEventListener('dragleave',()=>{button.style.outline='';});
-      button.addEventListener('drop',event=>{
-        event.preventDefault();button.style.outline='';
-        const relicUid=event.dataTransfer?.getData('text/relic-uid');
-        const relic=(state.relicItems||[]).find(x=>x.uid===relicUid&&!x.raw);
-        if(!relic)return;
-        if(!def.types.includes(relic.type)){showMessage(`${def.label} 슬롯에는 해당 유물을 장착할 수 없습니다.`);return;}
-        state.equippedRelics[def.slot]=relic.uid;
-        if(typeof SoundFX!=='undefined')SoundFX.uiClick?.();
-        render();
-        if(typeof window.renderRelicInventory==='function')window.renderRelicInventory();
-      });
-      root.appendChild(button);
+      let button=root.querySelector('[data-relic-slot="'+def.slot+'"]');
+      if(!button){
+        button=document.createElement('button');
+        button.type='button';
+        button.className='v38-equip-cell';
+        button.dataset.relicSlot=def.slot;
+        button.addEventListener('click',()=>{
+          const currentUid=state.equippedRelics?.[def.slot]||null;
+          window.v38OpenInventoryForRelics?.(currentUid);
+        });
+        button.addEventListener('dragover',event=>{
+          event.preventDefault();
+          button.style.outline='2px solid #ffe08a';
+        });
+        button.addEventListener('dragleave',()=>{button.style.outline='';});
+        button.addEventListener('drop',event=>{
+          event.preventDefault();
+          button.style.outline='';
+          const uid=event.dataTransfer?.getData('text/relic-uid');
+          const relic=(state.relicItems||[]).find(item=>item.uid===uid&&!item.raw);
+          if(!relic)return;
+          if(!def.types.includes(relic.type)){
+            showMessage(def.label+' 슬롯에는 해당 유물을 장착할 수 없습니다.');
+            return;
+          }
+          state.equippedRelics[def.slot]=relic.uid;
+          if(typeof SoundFX!=='undefined')SoundFX.uiClick?.();
+          render();
+          window.v38RefreshInventory?.();
+          window.renderRelicInventory?.();
+        });
+        root.appendChild(button);
+      }
+      const uid=state.equippedRelics?.[def.slot]||null;
+      const item=(state.relicItems||[]).find(value=>value.uid===uid&&!value.raw&&def.types.includes(value.type))||null;
+      const icon=item
+        ? (item.type==='hat'?'⛑️':item.type==='flute'?'🎼':item.type==='crown'?'👑':item.type==='gloves'?'🧤':'💍')
+        : '<span style="font-size:25px;color:#d8c7a5">＋</span>';
+      button.classList.toggle('is-equipped',Boolean(item));
+      button.innerHTML='<span class="v38-equip-icon">'+icon+'</span><span><span class="v38-equip-name">'+def.label+'</span><span class="v38-equip-sub">'+(item?String(item.name||'유물'):'비어 있음')+'</span></span>';
+      button.title=item?String(item.name||'유물')+' · 눌러서 장착 해제':def.label+' 슬롯 · 유물 가방 열기';
+      button.setAttribute('aria-label',item?def.label+': '+String(item.name||'유물'):def.label+': 비어 있음');
     });
   }
+  const relicEquipObserver=new MutationObserver(()=>renderRelicEquip());
+  if(equipmentRoot)relicEquipObserver.observe(equipmentRoot,{childList:true});
   const oldRender=render;
   render=function(...args){const result=oldRender.apply(this,args);renderRelicEquip();if(statsShade&&!statsShade.hidden)refreshStats();return result;};
   const oldRelicRender=window.renderRelicInventory;

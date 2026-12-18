@@ -22,7 +22,7 @@ Supabase Dashboard → SQL Editor에서 `supabase/schema.sql` 전체를 실행�
 2. Authorized redirect URI에 `https://<project-ref>.supabase.co/auth/v1/callback` 등록
 3. Supabase Dashboard → Authentication → Sign In / Providers → Google에서 Google Client ID와 Client Secret 입력 후 활성화
 4. Supabase Dashboard → Authentication → URL Configuration의 Site URL 및 Redirect URLs에 GitHub Pages 주소 등록
-   예: `https://<github-username>.github.io/LogOre/`
+   이 저장소의 예상 주소: `https://reblwhitepurple-beep.github.io/LogOre/`
 
 ## 4. GitHub Pages
 Repository Settings → Pages → Deploy from a branch → `main` / `/(root)` 설정. 이후 `index.html`로 접속합니다. 로컬 `file://` 실행은 Google OAuth를 지원하지 않습니다.

@@ -1811,7 +1811,6 @@ body.theme-deepmine .plot.deep-mine::before{content:"";position:absolute;inset:0
 .installed-machine small{font-size:9px;white-space:nowrap;color:#e0f2f1;}
 .utility-action{position:fixed;right:18px;z-index:40;border:2px solid rgba(255,255,255,.35);border-radius:13px;padding:10px 13px;color:#fff;font-weight:900;box-shadow:0 6px 18px #0007;cursor:pointer;}
 #build-btn{bottom:76px;background:linear-gradient(145deg,#6d4c41,#3e2723);}
-#test-mode-btn{bottom:16px;background:linear-gradient(145deg,#455a64,#263238);}
 .utility-panel{position:fixed;right:18px;bottom:128px;width:min(360px,calc(100vw - 28px));max-height:min(60vh,520px);overflow:auto;z-index:41;border:2px solid rgba(255,255,255,.28);border-radius:14px;background:rgba(16,24,30,.97);box-shadow:0 12px 35px #000b;padding:14px;color:#fff;}
 .utility-panel[hidden]{display:none;}
 .utility-panel h3{margin:0 0 10px;color:#ffe082;}
@@ -1864,7 +1863,7 @@ body.theme-deepmine .plot.deep-mine::before{content:"";position:absolute;inset:0
 }
 @media(max-width:600px){
  .utility-action{right:9px;padding:8px 10px;font-size:12px;}
- #build-btn{bottom:84px;}#test-mode-btn{bottom:16px;}
+ #build-btn{bottom:84px;}
  .utility-panel{right:9px;bottom:132px;}
  .generator-yard{gap:7px;padding:8px;}
  .rift-node{left:78%;top:18%;}
@@ -2725,19 +2724,10 @@ body.theme-alchemy .plot.room-plot,body.theme-relic .plot.room-plot{margin:18px 
 <!-- 하단 장비 슬롯 바 (1: 벌목 전용 칸, 2: 채굴 전용 칸) -->
 <div class="hotbar" id="hotbar" aria-label="장비 슬롯"></div>
 <button type="button" id="build-btn" class="utility-action">🔨 건설 <span id="build-count">0</span></button>
-<button type="button" id="test-mode-btn" class="utility-action">🧪 테스트 모드</button>
 <div class="utility-panel" id="build-panel" hidden>
   <h3>🔨 건설 인벤토리</h3>
   <p style="margin:0 0 10px;color:#cfd8dc;font-size:12px;">설치 위치를 고르면 빨간 네모로 설치 범위가 표시됩니다. 기계와 발전기의 설치 범위가 같은 구역의 기존 설치 범위와 겹치면 설치할 수 없습니다.</p>
   <div class="utility-list" id="build-inventory-list"></div>
-</div>
-<div class="utility-panel" id="test-panel" hidden>
-  <h3>🧪 테스트 모드</h3>
-  <p style="margin:0 0 10px;color:#cfd8dc;font-size:12px;">테스트 모드를 켜면 도구와 건설을 재료 제한 없이 이용할 수 있습니다.</p>
-  <button type="button" class="action-btn" id="test-mode-toggle">테스트 모드: OFF</button>
-  <p id="test-mode-status" style="margin:6px 0 10px;color:#cfd8dc;font-size:12px;">현재 일반 모드</p>
-  <button type="button" class="action-btn" id="test-money-btn">💰 돈 +10,000원</button>
-  <div class="qty-trade"><select id="test-item-select" aria-label="지급할 아이템"></select><input id="test-item-amount" type="number" min="1" value="10" aria-label="지급 수량"><button type="button" class="action-btn" id="test-item-give">아이템 지급</button></div>
 </div>
 <div class="modal-shade" id="unit-modal" hidden>
   <div class="unit-modal" role="dialog" aria-modal="true" aria-labelledby="unit-modal-title">
@@ -3428,7 +3418,6 @@ const PART_SELL_PRICES = {gear:200,motor:350,piston:1300,sawBlade:1000,drillBit:
 
 
 const state = {
-  testMode: false,
   money: 0,
   wood: 0,
   stone: 0,
@@ -3706,7 +3695,7 @@ function getEffectiveDamage(tool, isInitialClick, now, cooldownMs) {
 
 function assignToolToSlot(toolId) {
   const tool = TOOLS.find(t => t.id === toolId);
-  if (!tool || (!state.testMode && !state.ownedTools.includes(toolId))) return;
+  if (!tool || (!state.ownedTools.includes(toolId))) return;
 
   if (tool.kind === 'axe' && tool.role === 'logging') {
     state.slotAxe = tool.id;
@@ -4053,7 +4042,7 @@ function openGemCave(){
 el('gem-cave-door').addEventListener('click',()=>{SoundFX.uiClick();openGemCave();});
 el('gem-cave-exit').addEventListener('click',()=>{stopHolding();SoundFX.uiClick();el('gem-cave-overlay').hidden=true;el('far-bank-overlay').hidden=false;document.body.classList.remove('gem-cave-open');updateCustomCursorState();});
 
-el('bridge-build-btn').addEventListener('click',()=>{if(state.bridgeBuilt)return;if(!state.testMode&&state.wood<500){SoundFX.warn();showMessage('다리를 만들려면 나무 500개가 필요합니다.');return;}if(!state.testMode)state.wood-=500;state.bridgeBuilt=true;el('bridge-build-btn').hidden=true;el('river-bridge').hidden=false;SoundFX.success('upgrade');showMessage('강 위에 다리를 완성했습니다! 다리 자체를 눌러 건너갈 수 있습니다.');render();});
+el('bridge-build-btn').addEventListener('click',()=>{if(state.bridgeBuilt)return;if(state.wood<500){SoundFX.warn();showMessage('다리를 만들려면 나무 500개가 필요합니다.');return;}state.wood-=500;state.bridgeBuilt=true;el('bridge-build-btn').hidden=true;el('river-bridge').hidden=false;SoundFX.success('upgrade');showMessage('강 위에 다리를 완성했습니다! 다리 자체를 눌러 건너갈 수 있습니다.');render();});
 el('river-bridge').addEventListener('click',()=>{if(!state.bridgeBuilt)return;SoundFX.uiClick();el('far-bank-overlay').hidden=false;});
 el('far-bank-back').addEventListener('click',()=>{SoundFX.uiClick();el('far-bank-overlay').hidden=true;});
 el('mine-entrance').addEventListener('click', () => { SoundFX.uiClick(); setArea('mine'); });
@@ -4071,13 +4060,13 @@ function openConstructionModal({name, icon, description, cost, requirement, prer
   panel.classList.add('construction-modal');
   el('unit-modal-title').textContent=`${icon} ${name}`;
   const rows=Object.entries(cost).map(([key,needed])=>{
-    const owned=Number(state[key]||0), enough=state.testMode||owned>=needed;
+    const owned=Number(state[key]||0), enough=owned>=needed;
     // 보유 자원 패널과 동일한 MARKET_ICON_SVG를 사용해 아이콘 모양을 완전히 통일한다.
     const iconMarkup=MARKET_ICON_SVG[key]||marketIcon(key,RES_NAMES[key]||key);
     return `<div class="construction-material ${enough?'enough':''}"><span class="material-icon">${iconMarkup}</span><span><span class="material-name">${RES_NAMES[key]||key}</span><span class="material-count">${formatCompactCount(owned)} <em>/ ${formatCompactCount(needed)}개</em></span></span></div>`;
   }).join('');
-  const resourcesEnough=state.testMode||canAffordCost(cost);
-  const requirementEnough=state.testMode||Boolean(prerequisiteMet());
+  const resourcesEnough=canAffordCost(cost);
+  const requirementEnough=Boolean(prerequisiteMet());
   const canBuild=resourcesEnough&&requirementEnough;
   const statusText=requirementEnough?'🚧 공사장 상태 · 건설 대기':'🔒 선행 조건 미충족';
   body.innerHTML=`<div class="construction-head"><div class="construction-art">${icon}</div><div><h3>${name}</h3><span class="construction-status">${statusText}</span></div></div><div class="construction-desc">${description}</div><div class="construction-section-title"><span>필요 재료</span><small>보유량 / 필요량</small></div><div class="construction-materials">${rows}</div><div class="construction-requirement"><b>건설 조건</b><br>${requirement}</div>`;
@@ -4087,9 +4076,9 @@ function openConstructionModal({name, icon, description, cost, requirement, prer
   build.textContent=!requirementEnough?'선행 조건을 먼저 충족하세요':resourcesEnough?'재료를 사용해 건설하기':'재료가 부족합니다';
   build.disabled=!canBuild;
   build.addEventListener('click',()=>{
-    if(!state.testMode&&!prerequisiteMet()){SoundFX.warn();return;}
-    if(!state.testMode&&!canAffordCost(cost)){SoundFX.warn();return;}
-    if(!state.testMode)Object.entries(cost).forEach(([k,v])=>state[k]-=v);
+    if(!prerequisiteMet()){SoundFX.warn();return;}
+    if(!canAffordCost(cost)){SoundFX.warn();return;}
+    Object.entries(cost).forEach(([k,v])=>state[k]-=v);
     onBuild();
   });
   actions.appendChild(build);
@@ -4267,7 +4256,7 @@ function renderWorkshop() {
       ['celestium','셀레스티움',{celestiumShard:5}],
       ['enhancedCelestium','강화 셀레스티움',{celestium:10}]
     ];
-    recipes.forEach(([key,name,cost])=>{const card=document.createElement('div');card.className='item-card';const ok=state.testMode||canAffordCost(cost);card.innerHTML=`<div class="item-info"><div class="item-title">${marketIcon(key,name)}<span>${name}</span><span class="badge" title="${exactCountTitle(state[key]||0)}">보유 ${formatCompactCount(state[key]||0)}개</span></div><div class="item-cost">재료: ${formatCost(cost)}</div></div><button type="button" class="action-btn" ${ok?'':'disabled'}>제작</button>`;card.querySelector('button').addEventListener('click',()=>{if(!state.testMode&&!canAffordCost(cost))return;if(!state.testMode)Object.entries(cost).forEach(([k,v])=>state[k]-=v);state[key]=(state[key]||0)+1;state.resourceSeen[key]=true;if(key==='celestium')state.discoveredOres.celestium=true;SoundFX.success('craft');showMessage(`${name} 1개 제작 완료`);render();});grid.appendChild(card);});
+    recipes.forEach(([key,name,cost])=>{const card=document.createElement('div');card.className='item-card';const ok=canAffordCost(cost);card.innerHTML=`<div class="item-info"><div class="item-title">${marketIcon(key,name)}<span>${name}</span><span class="badge" title="${exactCountTitle(state[key]||0)}">보유 ${formatCompactCount(state[key]||0)}개</span></div><div class="item-cost">재료: ${formatCost(cost)}</div></div><button type="button" class="action-btn" ${ok?'':'disabled'}>제작</button>`;card.querySelector('button').addEventListener('click',()=>{if(!canAffordCost(cost))return;Object.entries(cost).forEach(([k,v])=>state[k]-=v);state[key]=(state[key]||0)+1;state.resourceSeen[key]=true;if(key==='celestium')state.discoveredOres.celestium=true;SoundFX.success('craft');showMessage(`${name} 1개 제작 완료`);render();});grid.appendChild(card);});
     return;
   }
   if (wsTab === 'special') {
@@ -4281,7 +4270,7 @@ function renderWorkshop() {
   }
   const list = TOOLS.filter(t => t.kind === wsTab);
   list.forEach(tool => {
-    const owned = state.testMode || state.ownedTools.includes(tool.id);
+    const owned = state.ownedTools.includes(tool.id);
     const assigned = tool.kind === 'axe'
       ? state.slotAxe === tool.id
       : state.slotPickaxe === tool.id;
@@ -4906,12 +4895,12 @@ function renderShop() {
 
 // --- 공장 제작 / 전력 / 건설 시스템 ---
 function craftFactoryRecipe(def, category) {
-  if (!state.testMode && !canAffordCost(def.cost)) { SoundFX.warn(); showMessage('필요한 재료가 부족합니다.'); return; }
+  if (!canAffordCost(def.cost)) { SoundFX.warn(); showMessage('필요한 재료가 부족합니다.'); return; }
   if (category==='machine' && !def.multiple) {
     if (def.key==='autoSmelter' && state.factory.autoSmelterOwned) return;
     if (def.key==='autoCoalDistributor' && state.factory.autoCoalDistributorOwned) return;
   }
-  if(!state.testMode)Object.entries(def.cost).forEach(([k,v])=>{state[k]-=v;});
+  Object.entries(def.cost).forEach(([k,v])=>{state[k]-=v;});
   if (category==='part') state[def.key]+=1;
   else if (category==='machine') {
     if (def.key==='autoSmelter') { state.factory.autoSmelterOwned=true; state.factory.autoSmelterEnabled=true; }
@@ -4934,7 +4923,7 @@ function renderFactory() {
     const ownedLabel=def.category==='part'?`보유 ${formatCompactCount(count)}개`:def.category==='machine'&&!def.multiple?(isOwnedSingle?'설치/제작 완료':'미제작'):`건설 인벤토리 ${formatCompactCount(count)}개`;
     const card=document.createElement('div');card.className='item-card';
     const output=def.category==='generator'?`전력 ${def.watts}W · 석탄 ${def.coal}개로 ${(def.duration/60000).toFixed(1)}분 가동`:def.category==='machine'?`소비 전력 ${def.power}W`:'';
-    const disabled=(!state.testMode&&!canAffordCost(def.cost))||(def.category==='machine'&&!def.multiple&&isOwnedSingle);
+    const disabled=(!canAffordCost(def.cost))||(def.category==='machine'&&!def.multiple&&isOwnedSingle);
     card.innerHTML=`<div class="item-info"><div class="item-title">${def.category==='part'?marketIcon(def.key,def.name):''}<span>${def.name}</span><span class="badge">${ownedLabel}</span></div>
       <div class="item-desc">${def.desc||output}</div><div class="item-cost">재료: ${formatCost(def.cost)}${output?`<br>${output}`:''}</div></div>
       <button type="button" class="action-btn" ${disabled?'disabled':''}>${def.category==='part'?'부품 제작':def.category==='generator'?'발전기 제작':isOwnedSingle?'제작 완료':'기계 제작'}</button>`;
@@ -4998,14 +4987,13 @@ function renderBuildInventory() {
   const installable=[...MACHINE_DEFS.filter(d=>d.key==='autoMiner'||d.key==='autoLumber'),...GENERATOR_DEFS];
   let total=0;
   installable.forEach(def=>{
-    const qty=state.buildInventory[def.key]||0; total+=qty; if(!qty&&!state.testMode)return;
+    const qty=state.buildInventory[def.key]||0; total+=qty; if(!qty)return;
     const destination=def.key==='autoMiner'?'광산':def.key==='autoLumber'?'벌목장':'숲 바깥 발전기 구역';
     const row=document.createElement('div');row.className='utility-item';
-    row.innerHTML=`<div><b>${def.name}</b><small title="${state.testMode?'테스트 모드':exactCountTitle(qty)}">${state.testMode?'테스트 모드 · 무제한 설치':`보유 ${formatCompactCount(qty)}개`} · ${destination}에 설치</small></div><button type="button" class="action-btn" style="padding:7px 10px;">설치 위치 선택</button>`;
+    row.innerHTML=`<div><b>${def.name}</b><small title="${exactCountTitle(qty)}">보유 ${formatCompactCount(qty)}개 · ${destination}에 설치</small></div><button type="button" class="action-btn" style="padding:7px 10px;">설치 위치 선택</button>`;
     row.querySelector('button').addEventListener('click',()=>installBuildImmediately(def.key));list.appendChild(row);
   });
-  if(!total&&!state.testMode) list.innerHTML='<div class="utility-item"><span>설치할 기계나 발전기가 없습니다. 공장에서 제작하세요.</span></div>';
-  if(state.testMode&&!total)list.innerHTML='<div class="utility-item"><span>테스트 모드: 설치할 기계를 공장에서 무료 제작할 수 있습니다.</span></div>';
+  if(!total) list.innerHTML='<div class="utility-item"><span>설치할 기계나 발전기가 없습니다. 공장에서 제작하세요.</span></div>';
   el('build-count').textContent=total;
 }
 
@@ -5016,8 +5004,7 @@ function nextAutoMachinePosition(area) {
 }
 
 function installBuildImmediately(type) {
-  if(!state.testMode&&(state.buildInventory[type]||0)<1)return;
-  if(state.testMode&&(state.buildInventory[type]||0)<1)state.buildInventory[type]=1;
+  if((state.buildInventory[type]||0)<1)return;
   pendingBuildPlacement=type;
   el('build-panel').hidden=true;
   const target=type==='autoMiner'?'광산':type==='autoLumber'?'벌목장':'벌목장 바깥 발전기 구역';
@@ -5164,13 +5151,13 @@ function renderInstalledBuilds() {
 
 function addBuildMachine(type,area,x,y) {
   const machine={id:`m_${Date.now()}_${Math.random().toString(16).slice(2)}`,type,area,x,y,fuelMs:0,enabled:true,lastHitAt:0,level:0,showHarvestRange:false};
-  state.factory.machines.push(machine);if(!state.testMode)state.buildInventory[type]-=1;
+  state.factory.machines.push(machine);state.buildInventory[type]-=1;
   SoundFX.success('upgrade');showMessage(`${type==='autoMiner'?'자동채석기':'자동벌목기'} 설치 완료! 클릭해 석탄을 넣으세요.`);render();
 }
 function addBuildGenerator(type,x=50,y=50) {
   const def=GENERATOR_DEFS.find(d=>d.key===type);if(!def)return;
   state.factory.generators.push({id:`g_${Date.now()}_${Math.random().toString(16).slice(2)}`,type,watts:def.watts,coal:def.coal,duration:def.duration,fuelMs:0,x,y});
-  if(!state.testMode)state.buildInventory[type]-=1;
+  state.buildInventory[type]-=1;
   SoundFX.success('upgrade');showMessage(`${def.name}을(를) 발전기 구역에 설치했습니다. 클릭해 석탄을 넣으세요.`);render();
 }
 
@@ -5184,7 +5171,7 @@ function openUnitModal(kind,id) {
     const def=MACHINE_DEFS.find(d=>d.key===m.type);const coalCost=10;const level=m.level||0;const stats=machineStats(m);const next=MACHINE_UPGRADES[level+1];
     body.innerHTML=`<p><b>${def.name}</b> · 업그레이드 <b>[${level}/10]</b></p><p>작동 상태: ${m.enabled?'켜짐':'꺼짐'}<br>연료: ${getUnitFuelLabel(m.fuelMs)}</p><p>벌목/채굴 속도: ${stats.speed}초 · 데미지: ${stats.damage}<br>채집 범위: 설치 범위의 ${stats.range}배 · 소비 전력: ${stats.power}W</p><p>석탄 ${coalCost}개를 넣으면 1분간 작동합니다. 기계 한 대는 한 번에 대상 하나만 작업합니다.${state.factory.autoCoalDistributorOwned?' 자동석탄배급이 연료가 떨어지면 석탄 10개를 자동으로 보충합니다.':''}</p>${next?`<hr><p><b>다음 업그레이드 [${level+1}/10]</b><br>속도 ${next.speed}초 · 데미지 ${next.damage}<br>범위 ${next.range}배 · 소비 전력 ${next.power}W<br>필요 재료: ${formatCost(next.cost)}</p>`:'<p><b>최고 단계입니다.</b></p>'}`;
     addButton(`석탄 ${coalCost}개 넣기 (+1분)`,()=>{if(state.coal<coalCost)return;state.coal-=coalCost;m.fuelMs+=60000;m.enabled=true;openUnitModal(kind,id);render();},state.coal<coalCost);
-    if(next)addButton(`업그레이드 [${level+1}/10]`,()=>{if(!state.testMode&&!canAffordCost(next.cost)){showMessage('업그레이드에 필요한 재료가 부족합니다.');return;}if(!state.testMode)Object.entries(next.cost).forEach(([k,v])=>state[k]-=v);m.level=level+1;SoundFX.success('upgrade');showMessage(`${def.name} 업그레이드 완료!`);renderInstalledBuilds();openUnitModal(kind,id);render();},!state.testMode&&!canAffordCost(next.cost));
+    if(next)addButton(`업그레이드 [${level+1}/10]`,()=>{if(!canAffordCost(next.cost)){showMessage('업그레이드에 필요한 재료가 부족합니다.');return;}Object.entries(next.cost).forEach(([k,v])=>state[k]-=v);m.level=level+1;SoundFX.success('upgrade');showMessage(`${def.name} 업그레이드 완료!`);renderInstalledBuilds();openUnitModal(kind,id);render();},!canAffordCost(next.cost));
     addButton(m.enabled?'작동 끄기':'작동 켜기',()=>{m.enabled=!m.enabled;openUnitModal(kind,id);render();},false,true);
   } else if(kind==='generator'){
     const g=state.factory.generators.find(v=>v.id===id);if(!g)return;
@@ -5207,15 +5194,7 @@ el('auto-smelter-dock').addEventListener('click',()=>{
   modal.hidden=false;
 });
 
-el('build-btn').addEventListener('click',()=>{el('build-panel').hidden=!el('build-panel').hidden;el('test-panel').hidden=true;renderBuildInventory();});
-el('test-mode-btn').addEventListener('click',()=>{el('test-panel').hidden=!el('test-panel').hidden;el('build-panel').hidden=true;});
-function refreshTestModeUI(){const b=el('test-mode-toggle'),status=el('test-mode-status');if(b){b.textContent=`테스트 모드: ${state.testMode?'ON':'OFF'}`;b.classList.toggle('equipped',state.testMode);}if(status)status.textContent=state.testMode?'활성화됨 · 도구/건설 재료 무제한':'현재 일반 모드';}
-el('test-mode-toggle').addEventListener('click',()=>{state.testMode=!state.testMode;if(!state.testMode){if(state.slotAxe&&!state.ownedTools.includes(state.slotAxe))state.slotAxe=null;if(state.slotPickaxe&&!state.ownedTools.includes(state.slotPickaxe))state.slotPickaxe=null;if(state.activeSlot==='pickaxe'&&!state.slotPickaxe)state.activeSlot=null;if(state.activeSlot==='axe'&&!state.slotAxe)state.activeSlot=null;}refreshTestModeUI();if(currentArea==='workshop')renderWorkshop();if(currentArea==='factory')renderFactory();renderBuildInventory();showMessage(state.testMode?'테스트 모드를 켰습니다. 도구와 건설을 자유롭게 이용할 수 있습니다.':'테스트 모드를 껐습니다.');});
-refreshTestModeUI();
-setInterval(updatePowerHud,500);
-const testItemSelect=el('test-item-select'); if(testItemSelect){Object.entries(RES_NAMES).forEach(([key,name])=>{const o=document.createElement('option');o.value=key;o.textContent=name;testItemSelect.appendChild(o);});}
-el('test-item-give').addEventListener('click',()=>{const key=el('test-item-select').value;const n=Math.floor(Number(el('test-item-amount').value));if(!key||!Number.isFinite(n)||n<1)return;state[key]=(state[key]||0)+n;state.resourceSeen[key]=true;if(state.discoveredOres&&['ironOre','goldOre','diamond','mithril','adamantium','celestium'].includes(key))state.discoveredOres[key]=true;SoundFX.success('upgrade');showMessage(`테스트 모드: ${RES_NAMES[key]} ${n}개 지급`);render();});
-el('test-money-btn').addEventListener('click',()=>{state.money+=10000;state.resourceSeen.money=true;SoundFX.success('coin');showMessage('테스트 모드: 돈 10,000원을 추가했습니다.');render();});
+el('build-btn').addEventListener('click',()=>{el('build-panel').hidden=!el('build-panel').hidden;renderBuildInventory();});
 window.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();document.body.classList.toggle('resource-panel-hidden');}});
 
 function updatePowerHud(){
@@ -7426,15 +7405,15 @@ render();
 
     tools.forEach(tool => {
       const count = state.toolInventory.filter(item => item.id === tool.id).length;
-      const recipeUnlocked = state.testMode || Object.keys(tool.cost).every(key => Boolean(state.directObtained?.[key]));
-      const affordable = state.testMode || canAffordCost(tool.cost);
+      const recipeUnlocked = Object.keys(tool.cost).every(key => Boolean(state.directObtained?.[key]));
+      const affordable = canAffordCost(tool.cost);
       const stats = getToolBaseStats(tool);
       const card = document.createElement('div');
       card.className = 'item-card';
       card.innerHTML = `<div class="item-info"><div class="item-title"><span>${tool.name}</span><span class="badge">보유 ${count}개</span></div><div class="item-desc">공격력 ${stats.power} · 공격 간격 ${(stats.interval / 1000).toFixed(2)}초<br>동일한 종류의 도구를 중복 제작할 수 있습니다.</div><div class="item-cost">제작 재료: ${formatCost(tool.cost)}${!recipeUnlocked ? '<br><span class="cost-prerequisite">필요 재료를 직접 획득하면 제작 레시피 해금</span>' : ''}</div></div><button type="button" class="action-btn" ${(!recipeUnlocked || !affordable) ? 'disabled' : ''}>추가 제작</button>`;
       card.querySelector('button').addEventListener('click', () => {
-        if (!state.testMode && (!recipeUnlocked || !canAffordCost(tool.cost))) return;
-        if (!state.testMode) Object.entries(tool.cost).forEach(([key, value]) => { state[key] -= value; });
+        if ((!recipeUnlocked || !canAffordCost(tool.cost))) return;
+        Object.entries(tool.cost).forEach(([key, value]) => { state[key] -= value; });
         const instance = v35MakeToolInstance(tool);
         state.ownedTools.push(tool.id); // legacy compatibility; duplicates are intentional.
         state.resourceSeen = state.resourceSeen || {};
@@ -7517,13 +7496,13 @@ render();
       grid.appendChild(intro);
       ALLOY_RECIPES.forEach(recipe => {
         const owned = Number(state[recipe.key] || 0);
-        const affordable = state.testMode || Number(state[recipe.source] || 0) >= recipe.cost;
+        const affordable = Number(state[recipe.source] || 0) >= recipe.cost;
         const card = document.createElement('div');
         card.className = 'item-card';
         card.innerHTML = `<div class="item-info"><div class="item-title"><span>${recipe.name}</span><span class="badge">보유 ${formatCompactCount(owned)}개</span></div><div class="item-desc">${recipe.desc}</div><div class="item-cost">재료: ${recipe.sourceName} ${formatCompactCount(recipe.cost)}개</div></div><button type="button" class="action-btn" ${affordable ? '' : 'disabled'}>1개 제작</button>`;
         card.querySelector('button').addEventListener('click', () => {
-          if (!state.testMode && Number(state[recipe.source] || 0) < recipe.cost) return;
-          if (!state.testMode) state[recipe.source] -= recipe.cost;
+          if (Number(state[recipe.source] || 0) < recipe.cost) return;
+          state[recipe.source] -= recipe.cost;
           state[recipe.key] = Number(state[recipe.key] || 0) + 1;
           SoundFX.success('craft');
           showMessage(`${recipe.name} 1개를 제작했습니다.`);
@@ -7615,11 +7594,11 @@ render();
       }
       const metalCard = document.createElement('div');
       metalCard.className = 'item-card';
-      const canUpgrade = Boolean(nextType) && (state.testMode || (state[materialKey] || 0) >= nextCost);
+      const canUpgrade = Boolean(nextType) && ((state[materialKey] || 0) >= nextCost);
       metalCard.innerHTML = `<div class="item-info"><div class="item-title">💠 금속 강화</div><div class="item-desc">미스릴 ${tracks.mithril}/5 · 아다만티움 ${tracks.adamantium}/3 · 셀레스티움 ${tracks.celestium}/1${nextStats ? `<br>강화 후 성능: ${nextStats.power} 피해 / ${(nextStats.interval/1000).toFixed(2)}초` : '<br>최종 금속 강화 완료'}</div><div class="item-cost">${nextType ? `필요 재료: ${marketIcon(materialKey, RES_NAMES[materialKey])} ${nextCost}개 · 보유 ${formatCompactCount(state[materialKey] || 0)}개` : '최종 단계입니다.'}</div></div><button type="button" class="action-btn" ${canUpgrade ? '' : 'disabled'}>${nextType ? `${nextType==='mithril'?'미스릴':nextType==='adamantium'?'아다만티움':'셀레스티움'} ${nextStage}단계 강화` : '강화 완료'}</button>`;
       metalCard.querySelector('button').addEventListener('click', () => {
-        if (!nextType || (!state.testMode && (state[materialKey] || 0) < nextCost)) return;
-        if (!state.testMode) state[materialKey] -= nextCost;
+        if (!nextType || ((state[materialKey] || 0) < nextCost)) return;
+        state[materialKey] -= nextCost;
         selected.upgrades[nextType] = nextStage;
         SoundFX.success('upgrade');
         showMessage(`${selected.name} ${nextType} ${nextStage}단계 강화 완료!`);
@@ -7710,7 +7689,7 @@ render();
         const cost = costs[tier - 1] || {};
         const money = moneyCosts[tier - 1] || 0;
         const sameOrLower = currentEng && currentEng.id === def.id && (currentEng.tier || 1) >= tier;
-        const affordable = state.testMode || (state.money >= money && canAffordCost(cost));
+        const affordable = (state.money >= money && canAffordCost(cost));
         return `<button type="button" class="action-btn v67-engrave-tier" data-tier="${tier}" ${sameOrLower || !affordable ? 'disabled' : ''}>${def.hasTier ? `각인 ${TIER_ROMAN[tier]}` : '각인 적용'}</button>`;
       }).join('');
       card.innerHTML = `<div class="v67-option-head"><b>${def.name}${def.hasTier ? ' Ⅰ~Ⅲ' : ''}</b>${currentEng && currentEng.id === def.id ? '<span class="badge engraved">현재 적용</span>' : ''}</div><p>${description}</p><div class="v67-option-cost">${tiers.map(tier => `${def.hasTier ? TIER_ROMAN[tier] + ': ' : ''}${formatMoneyCost(moneyCosts[tier - 1] || 0)} ${formatCost(costs[tier - 1] || {})}`).join('<br>')}</div><div class="v67-option-actions">${tierButtons}</div>`;
@@ -7720,11 +7699,9 @@ render();
         const money = moneyCosts[tier - 1] || 0;
         const liveSelected = v35FindInstance(state.engravingSelectedToolUid);
         if (!liveSelected || (liveSelected.engraving && liveSelected.engraving.id === def.id && (liveSelected.engraving.tier || 1) >= tier)) return;
-        if (!state.testMode && (state.money < money || !canAffordCost(cost))) return;
-        if (!state.testMode) {
-          state.money -= money;
-          Object.entries(cost).forEach(([key, value]) => { state[key] -= value; });
-        }
+        if ((state.money < money || !canAffordCost(cost))) return;
+        state.money -= money;
+        Object.entries(cost).forEach(([key, value]) => { state[key] -= value; });
         liveSelected.engraving = { id: def.id, tier };
         SoundFX.anvilStrike();
         showMessage(`${liveSelected.name}에 ${formatEngravingLabel(liveSelected.engraving)} 각인을 새겼습니다.`);
@@ -10584,6 +10561,7 @@ function deepMerge(t,s){
   return t;
 }
 function cleanState(){
+  delete state.testMode;
   [...(state.trees||[]),...(state.rocks||[]),...(state.deepRocks||[])].forEach(n=>n.node?.remove());
   state.trees=[];
   state.rocks=[];

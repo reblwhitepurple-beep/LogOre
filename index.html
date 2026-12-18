@@ -5346,25 +5346,48 @@ function processAutomation(dt) {
     performAutomatedHit(m, isTree, tool, candidates[0], performance.now());
   });
 
+  let automationChanged = didAutoRefuel;
+
   if (smelterPowered) {
     factory.autoSmelterFuelMs = Math.max(0, factory.autoSmelterFuelMs - dt);
     const sm = state.smeltery;
-    // 화덕 연료가 남아 있는 만큼만 광석을 자동 투입한다. 진행 중인 광석도 용량에 포함한다.
-    let availableSlots = Math.max(0, Math.floor(sm.fuel - sm.queue.length - (sm.activeOre ? 1 : 0)));
+
+    // 진행 중인 광석은 화덕 연료를 이미 소비했다. 남은 연료에서 대기열만 빼서 새 광석 수를 계산한다.
+    let availableSlots = Math.max(0, Math.floor(Number(sm.fuel) || 0) - sm.queue.length);
+    let inserted = 0;
     while (availableSlots > 0 && (state.ironOre > 0 || state.goldOre > 0)) {
       const key = state.ironOre > 0 ? 'ironOre' : 'goldOre';
       state[key] -= 1;
       sm.queue.push(key);
       availableSlots -= 1;
+      inserted += 1;
     }
-    // 완료된 제련 결과는 자동 회수한다.
-    if (sm.outIron) { state.iron += sm.outIron; sm.outIron = 0; }
-    if (sm.outGold) { state.gold += sm.outGold; sm.outGold = 0; }
+
+    if (inserted > 0) {
+      automationChanged = true;
+      // 최대 화덕 개조 상태라면 새로 투입된 광석도 이 프레임에 즉시 처리한다.
+      processSmeltery(0);
+    }
+  }
+
+  // 완성품 회수는 전력 가동 여부와 분리한다. 가동이 끝난 뒤 남은 결과도 자동으로 회수한다.
+  if (factory.autoSmelterOwned) {
+    const sm = state.smeltery;
+    if (sm.outIron > 0) {
+      state.iron += sm.outIron;
+      sm.outIron = 0;
+      automationChanged = true;
+    }
+    if (sm.outGold > 0) {
+      state.gold += sm.outGold;
+      sm.outGold = 0;
+      automationChanged = true;
+    }
   }
 
   updateFactoryPowerLabel();
-  // 자동 충전으로 석탄이 바뀐 순간에만 HUD를 갱신한다.
-  if (didAutoRefuel) render();
+  // 자동 연료 충전, 광석 투입, 완성품 회수 시에만 UI와 자원 패널을 갱신한다.
+  if (automationChanged) render();
 }
 
 // 하단 2칸 슬롯 (각인 표시 포함)

@@ -3695,7 +3695,9 @@ function getEffectiveDamage(tool, isInitialClick, now, cooldownMs) {
 
 function assignToolToSlot(toolId) {
   const tool = TOOLS.find(t => t.id === toolId);
-  if (!tool || (!state.ownedTools.includes(toolId))) return;
+  const ownedInLegacyList = Array.isArray(state.ownedTools) && state.ownedTools.includes(toolId);
+  const ownedInInventory = Array.isArray(state.toolInventory) && state.toolInventory.some(item => item?.id === toolId);
+  if (!tool || (!ownedInLegacyList && !ownedInInventory)) return;
 
   if (tool.kind === 'axe' && tool.role === 'logging') {
     state.slotAxe = tool.id;

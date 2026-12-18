@@ -5195,6 +5195,7 @@ el('auto-smelter-dock').addEventListener('click',()=>{
 });
 
 el('build-btn').addEventListener('click',()=>{el('build-panel').hidden=!el('build-panel').hidden;renderBuildInventory();});
+setInterval(updatePowerHud,500);
 window.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();document.body.classList.toggle('resource-panel-hidden');}});
 
 function updatePowerHud(){

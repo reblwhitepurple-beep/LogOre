@@ -3693,6 +3693,22 @@ function getEffectiveDamage(tool, isInitialClick, now, cooldownMs) {
   return { dmg, mult };
 }
 
+// 치명타/보너스 계산 결과가 비정상이어도 HP에 NaN이 전파되지 않게 최종 타격 피해를 검증한다.
+function getSafeEffectiveDamage(tool, isInitialClick, now, cooldownMs) {
+  const result = getEffectiveDamage(tool, isInitialClick, now, cooldownMs) || {};
+  const rawDamage = Number(result.dmg);
+  const rawPower = Number(getToolBaseStats(tool)?.power);
+  const fallbackDamage = Number.isFinite(rawPower) && rawPower > 0 ? rawPower : 0.5;
+  const dmg = Number.isFinite(rawDamage) && rawDamage > 0 ? rawDamage : fallbackDamage;
+  const rawMult = Number(result.mult);
+  return {
+    ...result,
+    dmg: Math.round(dmg * 10) / 10,
+    mult: Number.isFinite(rawMult) && rawMult > 0 ? rawMult : 1,
+    critical: result.critical === true
+  };
+}
+
 function assignToolToSlot(toolId) {
   const tool = TOOLS.find(t => t.id === toolId);
   const ownedInLegacyList = Array.isArray(state.ownedTools) && state.ownedTools.includes(toolId);
@@ -4258,7 +4274,7 @@ function renderWorkshop() {
       ['celestium','셀레스티움',{celestiumShard:5}],
       ['enhancedCelestium','강화 셀레스티움',{celestium:10}]
     ];
-    recipes.forEach(([key,name,cost])=>{const card=document.createElement('div');card.className='item-card';const ok=canAffordCost(cost);card.innerHTML=`<div class="item-info"><div class="item-title">${marketIcon(key,name)}<span>${name}</span><span class="badge" title="${exactCountTitle(state[key]||0)}">보유 ${formatCompactCount(state[key]||0)}개</span></div><div class="item-cost">재료: ${formatCost(cost)}</div></div><button type="button" class="action-btn" ${ok?'':'disabled'}>제작</button>`;card.querySelector('button').addEventListener('click',()=>{if(!canAffordCost(cost))return;Object.entries(cost).forEach(([k,v])=>state[k]-=v);state[key]=(state[key]||0)+1;state.resourceSeen[key]=true;if(key==='celestium')state.discoveredOres.celestium=true;SoundFX.success('craft');showMessage(`${name} 1개 제작 완료`);render();});grid.appendChild(card);});
+    recipes.forEach(([key,name,cost])=>{const card=document.createElement('div');card.className='item-card';const ok=canAffordCost(cost);card.innerHTML=`<div class="item-info"><div class="item-title">${marketIcon(key,name)}<span>${name}</span><span class="badge" title="${exactCountTitle(state[key]||0)}">보유 ${formatCompactCount(state[key]||0)}개</span></div><div class="item-cost">재료: ${formatCost(cost)}</div></div><button type="button" class="action-btn" ${ok?'':'disabled'}>제작</button>`;card.querySelector('button').addEventListener('click',()=>{if(!canAffordCost(cost))return;Object.entries(cost).forEach(([k,v])=>state[k]-=v);state[key]=(state[key]||0)+1;state.resourceSeen=state.resourceSeen||{};state.directObtained=state.directObtained||{};state.resourceSeen[key]=true;state.directObtained[key]=true;if(key==='celestium')state.discoveredOres.celestium=true;SoundFX.success('craft');showMessage(`${name} 1개 제작 완료`);render();});grid.appendChild(card);});
     return;
   }
   if (wsTab === 'special') {
@@ -4266,7 +4282,7 @@ function renderWorkshop() {
     card.className = 'item-card';
     const canMakeCelestium = state.celestiumShard >= 5;
     card.innerHTML = `<div class="item-info"><div class="item-title">${marketIcon('celestium','셀레스티움')}<span>셀레스티움 제작</span><span class="badge" title="${exactCountTitle(state.celestiumShard)}">보유 ${formatCompactCount(state.celestiumShard)}조각</span></div><div class="item-desc">셀레스티움 조각 5개를 셀레스티움 1개로 압축합니다.</div><div class="item-cost">재료: 셀레스티움 조각 5개</div></div><button type="button" class="action-btn" ${canMakeCelestium ? '' : 'disabled'}>제작</button>`;
-    card.querySelector('button').addEventListener('click', () => { if (state.celestiumShard < 5) return; state.celestiumShard -= 5; state.celestium += 1; state.discoveredOres.celestium = true; SoundFX.success('craft'); showMessage('셀레스티움 1개를 제작했습니다!'); render(); });
+    card.querySelector('button').addEventListener('click', () => { if (state.celestiumShard < 5) return; state.celestiumShard -= 5; state.celestium += 1; state.discoveredOres.celestium = true; state.resourceSeen=state.resourceSeen||{}; state.directObtained=state.directObtained||{}; state.resourceSeen.celestium=true; state.directObtained.celestium=true; SoundFX.success('craft'); showMessage('셀레스티움 1개를 제작했습니다!'); render(); });
     grid.appendChild(card);
     return;
   }
@@ -5658,7 +5674,7 @@ function processWorldTree() {
   if (!tool) return;
   const interval = getEffectiveInterval(tool);
   if (now - worldTreeLastHit < interval) return;
-  const damage = getEffectiveDamage(tool, false, now, interval).dmg;
+  const damage = getSafeEffectiveDamage(tool, false, now, interval).dmg;
   worldTreeLastHit = now;
   lastHitTime = now;
   worldTreeSession.damage += damage;worldTreeSession.hp=Math.max(0,worldTreeSession.hp-damage);
@@ -5716,7 +5732,7 @@ function getPointerPlotPosition(container) {
   };
 }
 
-function spawnHitVisuals(container, x, y, damage, tool, isCrit = false) {
+function spawnHitVisuals(container, x, y, damage, tool, isInstantKill = false, isCritical = false) {
   const isPowerTool = tool && (tool.id === 'chainsaw' || tool.id === 'drill');
 
   const fx = document.createElement('div');
@@ -5729,8 +5745,8 @@ function spawnHitVisuals(container, x, y, damage, tool, isCrit = false) {
   setTimeout(() => { if (fx.parentNode) fx.remove(); }, 300);
 
   const dmgEl = document.createElement('div');
-  dmgEl.className = `dmg-pop ${isCrit ? 'crit' : ''}`;
-  dmgEl.textContent = isCrit ? `즉시 파괴!` : `-${damage}`;
+  dmgEl.className = `dmg-pop ${(isInstantKill || isCritical) ? 'crit' : ''}`;
+  dmgEl.textContent = isInstantKill ? '즉시 파괴!' : isCritical ? `치명타! -${damage}` : `-${damage}`;
   dmgEl.style.left = `${x}%`;
   dmgEl.style.top = `${y}%`;
   container.appendChild(dmgEl);
@@ -6225,7 +6241,9 @@ function tryHitCurrentTarget(isInitialClick = false) {
     const cooldown = getEffectiveInterval(tool);
     if (now - lastHitTime < cooldown) return;
     if (state.friend.active) { removeFriendClone(); renderHudTrait(); }
-    const { dmg } = getEffectiveDamage(tool, isInitialClick, now, cooldown);
+    const hitResult = getSafeEffectiveDamage(tool, isInitialClick, now, cooldown);
+    const dmg = hitResult.dmg;
+    const critical = hitResult.critical;
     lastHitTime = now;
     triggerToolAnimation(tool);
     SoundFX.rockHit(tool.id === 'drill');
@@ -6235,7 +6253,8 @@ function tryHitCurrentTarget(isInitialClick = false) {
       const chance = [0, 0.10, 0.30, 0.50][eng.tier] || 0;
       if (Math.random() < chance) instantKill = true;
     }
-    item.hp = Math.max(0, item.hp - dmg);
+    const currentHp = Number(item.hp);
+    item.hp = Math.max(0, (Number.isFinite(currentHp) ? currentHp : (Number(item.maxHp) || 1)) - dmg);
     if (eng && eng.id === 'shatter' && item.hp > 0 && item.hp / item.maxHp <= 0.30) instantKill = true;
     if (instantKill) item.hp = 0;
     updateNodeHpBar(item);
@@ -6244,7 +6263,7 @@ function tryHitCurrentTarget(isInitialClick = false) {
     item.node.classList.add('hit');
     const field = el('gem-cave-field');
     const hitPoint = getPointerPlotPosition(field);
-    spawnHitVisuals(field, hitPoint.x, hitPoint.y, dmg, tool, instantKill);
+    spawnHitVisuals(field, hitPoint.x, hitPoint.y, dmg, tool, instantKill, critical);
     const didBreak = item.hp <= 0;
     updateObsessionOnHit(`ore_${item.oreType}`, didBreak);
     if (!didBreak) {
@@ -6324,7 +6343,9 @@ function tryHitCurrentTarget(isInitialClick = false) {
       renderHudTrait();
     }
 
-    const { dmg } = getEffectiveDamage(tool, isInitialClick, now, cooldown);
+    const hitResult = getSafeEffectiveDamage(tool, isInitialClick, now, cooldown);
+    const dmg = hitResult.dmg;
+    const critical = hitResult.critical;
     lastHitTime = now;
 
     const isPowerTool = tool.id === 'chainsaw';
@@ -6340,7 +6361,8 @@ function tryHitCurrentTarget(isInitialClick = false) {
       if (Math.random() < chance) instantKill = true;
     }
 
-    item.hp -= dmg;
+    const currentHp = Number(item.hp);
+    item.hp = Math.max(0, (Number.isFinite(currentHp) ? currentHp : (Number(item.maxHp) || 1)) - dmg);
 
     // 각인 [격파]: 남은 체력이 30% 이하로 떨어지면 즉시 파괴
     if (eng && eng.id === 'shatter' && item.hp > 0 && (item.hp / item.maxHp) <= 0.30) {
@@ -6356,7 +6378,7 @@ function tryHitCurrentTarget(isInitialClick = false) {
 
     const colors = ['#6D4C41', '#8D6E63', '#4CAF50', '#388E3C', '#2E7D32'];
     const hitPoint = getPointerPlotPosition(el('forest'));
-    spawnHitVisuals(el('forest'), hitPoint.x, hitPoint.y, dmg, tool, instantKill);
+    spawnHitVisuals(el('forest'), hitPoint.x, hitPoint.y, dmg, tool, instantKill, critical);
 
     const targetKey = item.isGiant ? 'tree_giant' : 'tree_normal';
     const didBreak = item.hp <= 0;
@@ -6403,7 +6425,9 @@ function tryHitCurrentTarget(isInitialClick = false) {
       renderHudTrait();
     }
 
-    const { dmg } = getEffectiveDamage(tool, isInitialClick, now, cooldown);
+    const hitResult = getSafeEffectiveDamage(tool, isInitialClick, now, cooldown);
+    const dmg = hitResult.dmg;
+    const critical = hitResult.critical;
     lastHitTime = now;
 
     const isPowerTool = tool.id === 'drill';
@@ -6419,7 +6443,8 @@ function tryHitCurrentTarget(isInitialClick = false) {
       if (Math.random() < chance) instantKill = true;
     }
 
-    item.hp -= dmg;
+    const currentHp = Number(item.hp);
+    item.hp = Math.max(0, (Number.isFinite(currentHp) ? currentHp : (Number(item.maxHp) || 1)) - dmg);
 
     // 각인 [격파]: 남은 체력이 30% 이하로 떨어지면 즉시 파괴
     if (eng && eng.id === 'shatter' && item.hp > 0 && (item.hp / item.maxHp) <= 0.30) {
@@ -6435,7 +6460,7 @@ function tryHitCurrentTarget(isInitialClick = false) {
 
     const activeMinePlot = currentArea === 'deepmine' ? el('deepmine') : el('mine');
     const hitPoint = getPointerPlotPosition(activeMinePlot);
-    spawnHitVisuals(activeMinePlot, hitPoint.x, hitPoint.y, dmg, tool, instantKill);
+    spawnHitVisuals(activeMinePlot, hitPoint.x, hitPoint.y, dmg, tool, instantKill, critical);
 
     const targetKey = `ore_${item.oreType}`;
     const didBreak = item.hp <= 0;

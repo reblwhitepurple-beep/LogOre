@@ -10620,11 +10620,13 @@ async function load(id){
     render();
     initialSaveNeeded=false;
     setSaveStatus(data.updated_at?'저장됨 · '+new Date(data.updated_at).toLocaleString('ko-KR'):'클라우드 불러옴');
+    return true;
   }else{
     cleanState();
     render();
     initialSaveNeeded=true;
     setSaveStatus('새 게임 · 첫 저장 대기');
+    return false;
   }
 }
 async function saveNow(){
@@ -10633,13 +10635,14 @@ async function saveNow(){
     try{
       localStorage.setItem(GUEST_SAVE_KEY,JSON.stringify(snapshot()));
       setSaveStatus('게스트 저장됨');
+      return true;
     }catch(e){
       console.error('[Log Ore guest save]',e);
       setSaveStatus('기기 저장 실패',true);
+      return false;
     }
-    return;
   }
-  if(!client||!activeUser)return;
+  if(!client||!activeUser)return false;
   if(saving){saveAgain=true;return;}
   saving=true;
   try{
@@ -10655,9 +10658,11 @@ async function saveNow(){
       setSaveStatus('클라우드 저장됨');
     }while(saveAgain);
     initialSaveNeeded=false;
+    return true;
   }catch(e){
     console.error('[Log Ore cloud save]',e);
     setSaveStatus('저장 실패',true);
+    return false;
   }finally{
     saving=false;
   }
@@ -10728,6 +10733,7 @@ async function login(){
     gateMessage('웹 주소에서 실행해 주세요','Google 로그인은 로컬 HTML이 아닌 GitHub Pages HTTPS 주소에서만 진행됩니다.',true);
     return;
   }
+  if(isGuest)await saveNow();
   loginButton.disabled=true;
   status.textContent='Google 로그인 페이지로 이동합니다…';
   if(window.logOreDesktop?.isDesktop){
@@ -10787,8 +10793,32 @@ async function activate(session){
   setAccount(null);
   gateMessage('진행도를 불러오는 중입니다',(user.email||'Google 계정')+' 계정의 클라우드 저장 데이터를 확인하고 있습니다…');
   try{
-    await load(user.id);
+    let guestSnapshot=null;
+    try{guestSnapshot=JSON.parse(localStorage.getItem(GUEST_SAVE_KEY)||'null');}
+    catch(e){console.warn('[Log Ore guest transfer read]',e);}
+    const hasCloudSave=await load(user.id);
     gameReady=true;
+    if(guestSnapshot?.state){
+      let importGuest=!hasCloudSave;
+      if(hasCloudSave){
+        importGuest=window.confirm('이 기기에 게스트 진행도가 저장되어 있습니다.\n\n[확인] 게스트 진행도를 Google 계정에 덮어쓰기\n[취소] 기존 Google 클라우드 진행도 유지\n\n선택하지 않은 진행도는 삭제하지 않고 별도로 보존합니다.');
+      }
+      if(importGuest){
+        resetState();
+        deepMerge(state,guestSnapshot.state);
+        cleanState();
+        render();
+        const transferred=await saveNow();
+        if(transferred){
+          try{localStorage.removeItem(GUEST_SAVE_KEY);}catch(e){}
+          setSaveStatus('게스트 진행도 계정으로 이전됨');
+        }else{
+          setSaveStatus('이전 실패 · 게스트 저장은 기기에 보존',true);
+        }
+      }else{
+        setSaveStatus('클라우드 유지 · 게스트 저장은 기기에 보존');
+      }
+    }
     setAccount(user);
     gate.hidden=true;
     if(initialSaveNeeded)await saveNow();

@@ -9523,7 +9523,18 @@ body.is-night .room-frame{filter:brightness(.75)}
   const oldOpen=window.openGlobalToolInventory;if(typeof oldOpen==='function')window.openGlobalToolInventory=function(...a){const r=oldOpen.apply(this,a);updateStats();return r;};
   document.getElementById('global-tool-inventory-btn')?.addEventListener('click',()=>setTimeout(updateStats,0));
   const statTimer=setInterval(()=>{if(!document.getElementById('global-tool-inventory-shade')?.hidden)updateStats();},700);
-  let gloveHoldTimer=null;let gloveHoldArea=false;document.addEventListener('pointerdown',e=>{gloveHoldArea=!!e.target.closest('#forest,#mine,#deepmine,#gem-cave-field');if(!gloveHoldArea)return;gloveHoldTimer=setInterval(()=>{if(Math.random()<0.001){const uid=`glove-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;state.relicItems.push({uid,type:'gloves',raw:true,name:'미감정 장갑'});showMessage('미감정 장갑을 획득했습니다! 유물소에서 감정할 수 있습니다.');if(currentArea==='relic')window.renderRelicInventory?.();}},1000);},true);['pointerup','pointercancel','blur'].forEach(ev=>window.addEventListener(ev,()=>{if(gloveHoldTimer)clearInterval(gloveHoldTimer);gloveHoldTimer=null;gloveHoldArea=false;},true));
+  // 숲·광산·깊은 동굴·수정동굴 공간 안에서 왼쪽 클릭할 때마다 0.1% 확률로 장갑 획득.
+  // 대상(나무·광물) 적중 여부나 누르고 있는 시간, 공격 쿨타임과는 무관하게 클릭 1회당 한 번만 판정.
+  document.addEventListener('pointerdown',e=>{
+    if(e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+    if(!e.target.closest('#forest,#mine,#deepmine,#gem-cave-field'))return;
+    if(Math.random()<0.001){
+      const uid=`glove-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+      state.relicItems.push({uid,type:'gloves',raw:true,name:'미감정 장갑'});
+      showMessage('미감정 장갑을 획득했습니다! 유물소에서 감정할 수 있습니다.');
+      if(currentArea==='relic')window.renderRelicInventory?.();
+    }
+  },true);
 
   // 유물소의 모자 슬롯은 화관·광산모, 악세사리 슬롯은 피리와 악세사리를 허용한다.
   const oldRelicRender=window.renderRelicInventory;

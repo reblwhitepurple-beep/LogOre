@@ -1,0 +1,17 @@
+{
+  "name": "log-ore-desktop",
+  "version": "1.0.0",
+  "description": "Log Ore desktop game launcher",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "make-icons": "node scripts/make-icons.mjs",
+    "dist:win": "npm run make-icons && electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^44.0.0",
+    "electron-builder": "^26.0.12",
+    "png-to-ico": "^2.1.8",
+    "sharp": "^0.34.5"
+  }
+}

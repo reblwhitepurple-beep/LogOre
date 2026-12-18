@@ -2688,7 +2688,7 @@ body.theme-alchemy .plot.room-plot,body.theme-relic .plot.room-plot{margin:18px 
    <div class="plot room-plot" aria-label="유물소 내부">
      <button type="button" class="exit-btn relic-exit" aria-label="벌목장으로 나가기"><div class="entrance-shadow"></div><div class="room-door-frame"><div class="room-door-open"><div class="room-door-leaf"></div></div></div><span class="b-label">나가기</span></button>
      <div class="room-content">
-       <div class="room-header"><h2>🏺 유물소</h2><p>미감정 유물을 감정하고, 감정이 끝난 장신구를 장착할 수 있습니다. 감정 비용: 1,000G</p></div>
+       <div class="room-header"><h2>🏺 장비·유물 관리소</h2><p>벌목·채굴 도구와 유물을 한곳에서 장착하고 관리합니다. 미감정 유물은 1,000G에 감정할 수 있습니다.</p></div>
        <div class="relic-equipment" id="relic-equipment"></div>
        <div class="relic-inventory" id="relic-inventory"></div>
      </div>
@@ -7295,8 +7295,10 @@ render();
   }
 
   function v35EnsureToolInventory() {
+    state.toolInventory = Array.isArray(state.toolInventory) ? state.toolInventory : [];
+    state.ownedTools = Array.isArray(state.ownedTools) ? state.ownedTools : [];
     if (!state.legacyToolInventoryMigrated) {
-      (state.ownedTools || []).forEach(id => {
+      state.ownedTools.forEach(id => {
         const def = TOOLS.find(t => t.id === id);
         if (!def) return;
         const inherited = { engraving: state.toolEngravings?.[id] || null };
@@ -7305,6 +7307,26 @@ render();
       });
       state.legacyToolInventoryMigrated = true;
     }
+
+    // 구버전 저장 데이터에서 ownedTools만 남고 개별 인스턴스가 누락된 경우 보유 수량만큼 복구한다.
+    const requiredCounts = new Map();
+    state.ownedTools.forEach(id => requiredCounts.set(id, (requiredCounts.get(id) || 0) + 1));
+    if (state.slotAxe) requiredCounts.set(state.slotAxe, Math.max(1, requiredCounts.get(state.slotAxe) || 0));
+    if (state.slotPickaxe) requiredCounts.set(state.slotPickaxe, Math.max(1, requiredCounts.get(state.slotPickaxe) || 0));
+    requiredCounts.forEach((required, id) => {
+      const def = TOOLS.find(tool => tool.id === id);
+      if (!def) return;
+      let present = state.toolInventory.filter(item => item && item.id === id).length;
+      while (present < required) {
+        const inherited = { engraving: state.toolEngravings?.[id] || null };
+        if (id === 'drill' || id === 'chainsaw') inherited.upgrades = state.toolUpgrades?.[id] || { mithril: 0, adamantium: 0, celestium: 0 };
+        v35MakeToolInstance(def, inherited);
+        present += 1;
+      }
+    });
+
+    if (state.equippedAxeUid && !state.toolInventory.some(item => item.uid === state.equippedAxeUid && item.kind === 'axe')) state.equippedAxeUid = null;
+    if (state.equippedPickaxeUid && !state.toolInventory.some(item => item.uid === state.equippedPickaxeUid && item.kind === 'pickaxe')) state.equippedPickaxeUid = null;
     if (state.slotAxe && !state.equippedAxeUid) {
       const found = state.toolInventory.find(i => i.id === state.slotAxe && i.kind === 'axe');
       if (found) state.equippedAxeUid = found.uid;
@@ -9051,53 +9073,208 @@ render();
     const equipRoot = document.getElementById('relic-equipment');
     const inventoryRoot = document.getElementById('relic-inventory');
     if (!equipRoot || !inventoryRoot) return;
-    const head = getEquippedRelic('head');
-    const gloves = getEquippedRelic('gloves');
-    equipRoot.innerHTML = `
-      <div class="relic-equip-slot"><strong>모자·피리 슬롯</strong><div style="display:flex;align-items:center;gap:8px">${head ? window.v38RelicSvg(head) + '<span>' + head.name + '</span>' : '＋ 비어 있음'}</div><small>${head ? fmtRelic(head) : '화관 또는 감정된 광산모 장착 가능'}</small></div>
-      <div class="relic-equip-slot"><strong>장갑 슬롯</strong><div style="display:flex;align-items:center;gap:8px">${gloves ? window.v38RelicSvg(gloves) + '<span>' + gloves.name + '</span>' : '＋ 비어 있음'}</div><small>${gloves ? fmtRelic(gloves) : '감정된 장갑 장착 가능'}</small></div>`;
-    const equippedUids = new Set(Object.values(state.equippedRelics || {}).filter(Boolean));
-    const availableRelics = (state.relicItems || []).filter(item => !equippedUids.has(item.uid));
+    state.toolInventory = Array.isArray(state.toolInventory) ? state.toolInventory : [];
+    state.relicItems = Array.isArray(state.relicItems) ? state.relicItems : [];
+    state.equippedRelics = Object.assign({ head: null, gloves: null, accessory: null }, state.equippedRelics || {});
+
+    equipRoot.className = 'relic-equipment v38-equip-list relic-room-equipped';
+    equipRoot.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
+    equipRoot.style.gap = '9px';
+    equipRoot.innerHTML = '';
+
+    const toolSlots = [
+      { kind: 'axe', label: '벌목 도구', key: '1', uid: state.equippedAxeUid, legacyId: state.slotAxe },
+      { kind: 'pickaxe', label: '채굴 도구', key: '2', uid: state.equippedPickaxeUid, legacyId: state.slotPickaxe }
+    ];
+    toolSlots.forEach(def => {
+      const item = state.toolInventory.find(value => value.uid === def.uid && value.kind === def.kind)
+        || (def.legacyId ? state.toolInventory.find(value => value.id === def.legacyId && value.kind === def.kind) : null);
+      const toolDef = item ? TOOLS.find(value => value.id === item.id) : null;
+      const icon = toolDef ? getToolSvg({ ...toolDef, instanceUid: item.uid }) : '<span style="font-size:25px;color:#d8c7a5">＋</span>';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'v38-equip-cell' + (item ? ' is-equipped' : '');
+      button.innerHTML = '<span class="v38-equip-icon">' + icon + '</span><span><span class="v38-equip-name">' + def.label + '</span><span class="v38-equip-sub">' + (item ? (item.name || toolDef?.name || '도구') : '비어 있음') + ' · [' + def.key + ']</span></span>';
+      button.addEventListener('click', () => {
+        if (item) {
+          if (def.kind === 'axe') { state.equippedAxeUid = null; state.slotAxe = null; if (state.activeSlot === 'axe') state.activeSlot = null; }
+          else { state.equippedPickaxeUid = null; state.slotPickaxe = null; if (state.activeSlot === 'pickaxe') state.activeSlot = null; }
+          showMessage((item.name || toolDef?.name || '도구') + ' 장착을 해제했습니다.');
+        } else {
+          const available = state.toolInventory.find(value => value.kind === def.kind);
+          if (!available) { showMessage(def.label + '이 없습니다. 제작소에서 먼저 제작하세요.'); return; }
+          if (def.kind === 'axe') { state.equippedAxeUid = available.uid; state.slotAxe = available.id; state.activeSlot = 'axe'; }
+          else { state.equippedPickaxeUid = available.uid; state.slotPickaxe = available.id; state.activeSlot = 'pickaxe'; }
+          showMessage((available.name || TOOLS.find(value => value.id === available.id)?.name || '도구') + ' 장착 완료!');
+        }
+        updateCustomCursorState();
+        renderHotbar();
+        render();
+        window.v38RefreshInventory?.();
+      });
+      button.addEventListener('dragover', event => { event.preventDefault(); button.style.outline = '2px solid #ffe08a'; });
+      button.addEventListener('dragleave', () => { button.style.outline = ''; });
+      button.addEventListener('drop', event => {
+        event.preventDefault();
+        button.style.outline = '';
+        const uid = event.dataTransfer?.getData('text/tool-uid');
+        const incoming = state.toolInventory.find(value => value.uid === uid);
+        if (!incoming || incoming.kind !== def.kind) return;
+        if (def.kind === 'axe') { state.equippedAxeUid = incoming.uid; state.slotAxe = incoming.id; state.activeSlot = 'axe'; }
+        else { state.equippedPickaxeUid = incoming.uid; state.slotPickaxe = incoming.id; state.activeSlot = 'pickaxe'; }
+        updateCustomCursorState();
+        renderHotbar();
+        render();
+        window.v38RefreshInventory?.();
+        showMessage((incoming.name || TOOLS.find(value => value.id === incoming.id)?.name || '도구') + ' 장착 완료!');
+      });
+      equipRoot.appendChild(button);
+    });
+
+    const relicSlots = [
+      { slot: 'head', label: '모자', types: ['crown', 'hat', 'flute'] },
+      { slot: 'gloves', label: '장갑', types: ['gloves'] },
+      { slot: 'accessory', label: '장신구', types: ['accessory'] }
+    ];
+    relicSlots.forEach(def => {
+      const item = state.relicItems.find(value => value.uid === state.equippedRelics[def.slot] && !value.raw && def.types.includes(value.type)) || null;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'v38-equip-cell' + (item ? ' is-equipped' : '');
+      const icon = item ? window.v38RelicSvg?.(item) || '' : '<span style="font-size:25px;color:#d8c7a5">＋</span>';
+      button.innerHTML = '<span class="v38-equip-icon">' + icon + '</span><span><span class="v38-equip-name">' + def.label + '</span><span class="v38-equip-sub">' + (item ? String(item.name || '유물') : '비어 있음') + '</span></span>';
+      button.title = item ? item.name + ' · 클릭하여 장착 해제' : def.label + ' 슬롯';
+      button.addEventListener('click', () => {
+        if (item) {
+          state.equippedRelics[def.slot] = null;
+          showMessage((item.name || '유물') + '을(를) 가방으로 옮겼습니다.');
+          render();
+          window.v38RefreshInventory?.();
+        } else {
+          const available = state.relicItems.find(value => !value.raw && def.types.includes(value.type) && !Object.values(state.equippedRelics).includes(value.uid));
+          if (!available) { showMessage('장착할 ' + def.label + '이 없습니다.'); return; }
+          const replaced = state.relicItems.find(value => value.uid === state.equippedRelics[def.slot]);
+          state.equippedRelics[def.slot] = available.uid;
+          showMessage(available.name + ' 장착 완료!' + (replaced ? ' 기존 장비는 가방으로 이동했습니다.' : ''));
+          render();
+          window.v38RefreshInventory?.();
+        }
+      });
+      button.addEventListener('dragover', event => { event.preventDefault(); button.style.outline = '2px solid #ffe08a'; });
+      button.addEventListener('dragleave', () => { button.style.outline = ''; });
+      button.addEventListener('drop', event => {
+        event.preventDefault();
+        button.style.outline = '';
+        const uid = event.dataTransfer?.getData('text/relic-uid');
+        const incoming = state.relicItems.find(value => value.uid === uid && !value.raw && def.types.includes(value.type));
+        if (!incoming) return;
+        const replaced = state.relicItems.find(value => value.uid === state.equippedRelics[def.slot]);
+        state.equippedRelics[def.slot] = incoming.uid;
+        render();
+        window.v38RefreshInventory?.();
+        showMessage(incoming.name + ' 장착 완료!' + (replaced ? ' 기존 장비는 가방으로 이동했습니다.' : ''));
+      });
+      equipRoot.appendChild(button);
+    });
+
+    inventoryRoot.className = 'relic-inventory relic-room-bag';
+    inventoryRoot.style.gridTemplateColumns = 'repeat(auto-fit,minmax(220px,1fr))';
+    inventoryRoot.style.gap = '9px';
     inventoryRoot.innerHTML = '';
-    if (!availableRelics.length) {
-      inventoryRoot.innerHTML = '<div class="item-card shop-empty"><div class="item-info"><div class="item-title">보관 중인 유물이 없습니다.</div><div class="item-desc">장착하지 않은 유물은 여기에 표시됩니다.</div></div></div>';
+    const bagTools = state.toolInventory.filter(item => item.uid !== state.equippedAxeUid && item.uid !== state.equippedPickaxeUid);
+    const equippedUids = new Set(Object.values(state.equippedRelics).filter(Boolean));
+    const bagRelics = state.relicItems.filter(item => !equippedUids.has(item.uid));
+    if (!bagTools.length && !bagRelics.length) {
+      inventoryRoot.innerHTML = '<div class="item-card shop-empty"><div class="item-info"><div class="item-title">보관 중인 장비가 없습니다.</div><div class="item-desc">제작한 도구와 획득한 유물이 여기에 표시됩니다.</div></div></div>';
       return;
     }
-    availableRelics.forEach(item => {
-      const slot = item.type === 'gloves' ? 'gloves' : item.type === 'accessory' ? 'accessory' : 'head';
-      const equipped = !item.raw && state.equippedRelics[slot] === item.uid;
+
+    bagTools.forEach(item => {
+      const tool = TOOLS.find(value => value.id === item.id);
+      if (!tool) return;
       const card = document.createElement('div');
-      card.className = 'relic-card';
-      const icon = window.v38RelicSvg ? window.v38RelicSvg(item) : '';
-      card.innerHTML = `<div class="relic-name" style="display:flex;align-items:center;gap:8px">${icon}<span>${item.name}</span></div><div class="relic-desc">${fmtRelic(item)}</div><div class="relic-actions"></div>`;
-      const actions = card.querySelector('.relic-actions');
+      card.className = 'relic-card relic-room-item';
+      const heading = document.createElement('div');
+      heading.className = 'relic-name';
+      heading.style.display = 'flex';
+      heading.style.alignItems = 'center';
+      heading.style.gap = '8px';
+      heading.innerHTML = getToolSvg({ ...tool, instanceUid: item.uid }) + '<span></span>';
+      heading.querySelector('span:last-child').textContent = item.name || tool.name;
+      const desc = document.createElement('div');
+      desc.className = 'relic-desc';
+      const stats = getToolBaseStats({ ...tool, instanceUid: item.uid });
+      desc.textContent = '도구 · 피해 ' + (stats.dmg ?? '-') + ' · 배율 ' + (stats.mult ?? '-');
+      const actions = document.createElement('div');
+      actions.className = 'relic-actions';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '장착하기';
+      button.addEventListener('click', () => {
+        if (item.kind === 'axe') { state.equippedAxeUid = item.uid; state.slotAxe = item.id; state.activeSlot = 'axe'; }
+        else { state.equippedPickaxeUid = item.uid; state.slotPickaxe = item.id; state.activeSlot = 'pickaxe'; }
+        updateCustomCursorState();
+        renderHotbar();
+        render();
+        window.v38RefreshInventory?.();
+        showMessage((item.name || tool.name) + ' 장착 완료!');
+      });
+      card.draggable = true;
+      card.addEventListener('dragstart', event => { event.dataTransfer?.setData('text/tool-uid', item.uid); });
+      actions.appendChild(button);
+      card.append(heading, desc, actions);
+      inventoryRoot.appendChild(card);
+    });
+
+    bagRelics.forEach(item => {
+      const slot = item.type === 'gloves' ? 'gloves' : item.type === 'accessory' ? 'accessory' : 'head';
+      const card = document.createElement('div');
+      card.className = 'relic-card relic-room-item';
+      const heading = document.createElement('div');
+      heading.className = 'relic-name';
+      heading.style.display = 'flex';
+      heading.style.alignItems = 'center';
+      heading.style.gap = '8px';
+      heading.innerHTML = (window.v38RelicSvg?.(item) || '') + '<span></span>';
+      heading.querySelector('span:last-child').textContent = item.name || '유물';
+      const desc = document.createElement('div');
+      desc.className = 'relic-desc';
+      desc.textContent = fmtRelic(item);
+      const actions = document.createElement('div');
+      actions.className = 'relic-actions';
       if (item.raw) {
         const appraise = document.createElement('button');
+        appraise.type = 'button';
         appraise.textContent = '감정하기 · 1,000G';
         appraise.disabled = (state.money || 0) < 1000;
         appraise.addEventListener('click', () => {
           if ((state.money || 0) < 1000) { showMessage('감정 비용 1,000G가 부족합니다.'); return; }
-          state.money -= 1000;
-          const index = state.relicItems.findIndex(v => v.uid === item.uid);
+          const index = state.relicItems.findIndex(value => value.uid === item.uid);
           if (index < 0) return;
+          state.money -= 1000;
           state.relicItems[index] = rollAppraisal(item);
           SoundFX.success('upgrade');
-          showMessage(`${state.relicItems[index].name} 감정 완료! 품질 ${state.relicItems[index].quality}`);
-          render(); renderRelic(); window.v38RefreshInventory?.();
+          render();
+          window.v38RefreshInventory?.();
+          showMessage(state.relicItems[index].name + ' 감정 완료! 품질 ' + state.relicItems[index].quality);
         });
         actions.appendChild(appraise);
       } else {
         const button = document.createElement('button');
-        button.textContent = equipped ? '장착 해제' : '장착하기';
+        button.type = 'button';
+        button.textContent = '장착하기';
         button.addEventListener('click', () => {
-          state.equippedRelics[slot] = equipped ? null : item.uid;
-          SoundFX.uiClick();
-          renderRelic();
+          const replaced = state.relicItems.find(value => value.uid === state.equippedRelics[slot]);
+          state.equippedRelics[slot] = item.uid;
+          render();
           window.v38RefreshInventory?.();
-          showMessage(equipped ? `${item.name} 장착을 해제했습니다.` : `${item.name} 장착 완료!`);
+          showMessage(item.name + ' 장착 완료!' + (replaced ? ' 기존 장비는 가방으로 이동했습니다.' : ''));
         });
+        card.draggable = true;
+        card.addEventListener('dragstart', event => { event.dataTransfer?.setData('text/relic-uid', item.uid); });
         actions.appendChild(button);
       }
+      card.append(heading, desc, actions);
       inventoryRoot.appendChild(card);
     });
   }
